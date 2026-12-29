@@ -1,6 +1,10 @@
 // How the body carries itself: balance, recoil, flinching, guarding a wound, going limp. Mixed into Sim.
 import {V,clamp,noise,VO,NX,NY,H,LX,LY,LZ,LL} from './sim.js';
 const ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
+const NK=.5,S0=40,S1=49.5,BASE=[0,40.5,-2],EV=[0,9.1/9.5,.8/9.5]; // tilt of the slices; where the neck starts and the skull begins; the spine between
+const CHIN=[[0,46.4,8.6],[2.4,46.8,8.2],[-2.4,46.8,8.2],[4,48,6],[-4,48,6],[5,50,2.5],[-5,50,2.5],[0,49.5,9.8]];
+const qm=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];
+const spin=(d,u,a)=>{const c=Math.cos(a),s=Math.sin(a),k=(u[0]*d[0]+u[1]*d[1]+u[2]*d[2])*(1-c);return[d[0]*c+(u[1]*d[2]-u[2]*d[1])*s+u[0]*k,d[1]*c+(u[2]*d[0]-u[0]*d[2])*s+u[1]*k,d[2]*c+(u[0]*d[1]-u[1]*d[0])*s+u[2]*k]};
 const AZ=-1; // the turning axis runs through the spine, x = 0, z = -1
 export const pose={
  freshPose(){const s=()=>({x:0,v:0});this.po={lx:s(),lz:s(),tw:s(),hy:s(),hp:s(),hr:s(),sh:s(),side:0,wy:30,guard:0,jolt:0,limp:0,shake:0,look:0,nk:1,tk:1,fx:0,fz:0,tear:0,set:{hp:0,hr:0,hy:0,lx:0,lz:0},gv:-1,wait:0}},
@@ -14,25 +18,40 @@ export const pose={
  // flesh stretched past its limit by the temporary cavity doesn't spring back
  strain(p,R){const P=this.po;if(p[1]>41&&p[1]<50&&Math.abs(p[0])<8)P.tear=Math.min(1,P.tear+R*R/3600)},
  part(){const P=this.po;if(this.vit.severed||P.off)return;P.off=1;this.cutDir=[1,0,0];const y=clamp(P.wk,42.8,45.6);this.plane(0,[0,1,0],y,[1,0,0],-13,13);this.jets();this.relabel=true;this.ev.push(['slice']);P.fall=.4},
- // turn about the spine at a given height: the chest a little, the head a lot
- phi(y){const P=this.po;return P?P.tw.x*ss(8,38,y)+P.hy.x*ss(41,51,y):0},
+ // the chest turns about the spine, a little more with height
+ phi(y){const P=this.po;return P?P.tw.x*ss(6,34,y):0},
  rotY(d,a){const c=Math.cos(a),s=Math.sin(a);return[d[0]*c+d[2]*s,d[1],-d[0]*s+d[2]*c]},
- // the neck bends about its root: nod, then tilt
- neck(y){const k=clamp((y-41.5)/9,0,1);return k*k*(3-2*k)},
- nod(d,k,inv){const P=this.po,a=(P.hp.x+(P.tr||0))*k,b=P.hr.x*k,ca=Math.cos(a),sa=Math.sin(a),cb=Math.cos(b),sb=Math.sin(b);if(inv){const x=cb*d[0]+sb*d[1],y=-sb*d[0]+cb*d[1];return[x,ca*y+sa*d[2],-sa*y+ca*d[2]]}const y=ca*d[1]-sa*d[2],w=sa*d[1]+ca*d[2];return[cb*d[0]-sb*y,sb*d[0]+cb*y,w]},
- bend(p){const k=this.neck(p[1]);if(k<=0)return p;const r=this.nod([p[0],p[1]-44.5,p[2]-AZ],k);return[r[0],r[1]+44.5,r[2]+AZ]},
- unbend(q){const P=this.po;if(q[1]<30||Math.abs(P.hp.x)+Math.abs(P.hr.x)+Math.abs(P.tr||0)<1e-4)return q;const d=[q[0],q[1]-44.5,q[2]-AZ],at=k=>{const e=this.nod(d,k,1);return[e[0],e[1]+44.5,e[2]+AZ]};
-  const h=at(1);if(h[1]>=50.5&&Math.hypot(h[0],h[1]-57,h[2]-.5)<16)return h;if(q[1]<=41.5)return q;let a=0,b=1;for(let i=0;i<9;i++){const k=(a+b)/2;if(this.neck(at(k)[1])>k)a=k;else b=k}return at((a+b)/2)},
- // directions: out to the world, and back
- out(d,y){return this.rotY(this.nod(d,this.neck(y)),this.phi(y))},
- back(d,y){return this.nod(this.rotY(d,-this.phi(y)),this.neck(y),1)},
- poseQ(y){const k=this.neck(y),P=this.po,q=(a,x,y,z)=>{const s=Math.sin(a/2);return[x*s,y*s,z*s,Math.cos(a/2)]},m=(a,b)=>[a[3]*b[0]+a[0]*b[3]+a[1]*b[2]-a[2]*b[1],a[3]*b[1]-a[0]*b[2]+a[1]*b[3]+a[2]*b[0],a[3]*b[2]+a[0]*b[1]-a[1]*b[0]+a[2]*b[3],a[3]*b[3]-a[0]*b[0]-a[1]*b[1]-a[2]*b[2]];return m(q(this.phi(y),0,1,0),m(q(P.hr.x*k,0,0,1),q(P.hp.x*k,1,0,0)))},
+ // The neck is a curved column. Slices through it are tilted so that they pass behind the jaw: everything from there up is
+ // skull, face and jaw and only ever moves as one solid piece. Below, each slice takes its share of the head's rotation
+ // and sits on the end of the ones under it, so the neck keeps its length.
+ // the tops of the shoulders and the chest are not neck, so the level drops off quickly towards them
+ lvl(p){const x=Math.max(0,Math.abs(p[0])-5),z=Math.max(0,p[2]-3.5);return p[1]+NK*(p[2]-AZ)-.13*x*x-.8*z*clamp((44-p[1])/3,0,1)},
+ share(s){const t=clamp((s-S0)/(S1-S0),0,1);return .5*t+.5*t*t*(3-2*t)},
+ column(){const P=this.po,a=P.hp.x+(P.tr||0),b=P.hr.x,c=P.hy.x,o=this.col;if(o&&o.a==a&&o.b==b&&o.c==c)return o;
+  const h=[Math.sin(a/2),0,0,Math.cos(a/2)],r=[0,0,Math.sin(b/2),Math.cos(b/2)],y=[0,Math.sin(c/2),0,Math.cos(c/2)],q=qm(y,qm(r,h)),m=Math.hypot(q[0],q[1],q[2]),T=2*Math.atan2(m,q[3]),u=m>1e-7?[q[0]/m,q[1]/m,q[2]/m]:[1,0,0],k=new Float32Array(51);
+  let x=[...BASE];for(let i=0;i<=16;i++){k.set(x,i*3);if(i<16)x=V.add(x,spin(EV,u,T*this.share(S0+(i+.5)*(S1-S0)/16)),(S1-S0)/16)}return this.col={a,b,c,u,T,k}},
+ knot(C,s){const f=clamp((s-S0)/(S1-S0),0,1)*16,i=Math.min(15,f|0),t=f-i,k=C.k,j=i*3;return[k[j]+(k[j+3]-k[j])*t,k[j+1]+(k[j+4]-k[j+1])*t,k[j+2]+(k[j+5]-k[j+2])*t]},
+ bend(p){const s=this.lvl(p);if(s<=S0)return p;const C=this.column(),e=Math.min(s,S1);return V.add(this.knot(C,e),spin(V.sub(p,V.add(BASE,EV,e-S0)),C.u,C.T*this.share(e)))},
+ slice(q,C,s){return V.add(V.add(BASE,EV,s-S0),spin(V.sub(q,this.knot(C,s)),C.u,-C.T*this.share(s)))},
+ // taken as part of the neck or trunk, never the head
+ trunkPt(q,C){if(this.lvl(q)<=S0)return q;let l=S0,r=S1;for(let i=0;i<11;i++){const m=(l+r)/2;if(this.lvl(this.slice(q,C,m))>m)l=m;else r=m}return this.slice(q,C,(l+r)/2)},
+ // a hanging head can share space with the shoulders below it: whichever is solid there wins
+ unbend(q){const C=this.column();if(q[1]<28||C.T<1e-4)return q;const b=this.trunkPt(q,C),h=this.slice(q,C,S1);return this.lvl(h)>=S1&&Math.hypot(h[0],h[1]-57,h[2]-.5)<16&&(this.lvl(b)>S1-.6||this.sG(h)<this.sG(b))?h:b},
+ // the chin comes to rest on the chest, not in it
+ chin(){const P=this.po,h=P.hp.x,r=P.hr.x;if(Math.hypot(h,r)<.35||this.pieces.length>1&&this.headPiece())return;const hits=()=>{const C=this.column();for(const p of CHIN){const b=this.trunkPt(this.bend(p),C);if(this.lvl(b)<S0+3&&this.sG(b)<.15)return true}return false};if(!hits())return;let l=.3,u=1;for(let i=0;i<6;i++){const m=(l+u)/2;P.hp.x=h*m;P.hr.x=r*m;if(hits())u=m;else l=m}P.hp.x=h*l;P.hr.x=r*l;if(P.hp.v*h>0)P.hp.v*=-.15;if(P.hr.v*r>0)P.hr.v*=-.15},
+ // directions: out to the world, and back. y is the height, s the level along the neck
+ out(d,y,s=y){const C=this.column();return this.rotY(spin(d,C.u,C.T*this.share(s)),this.phi(y))},
+ back(d,y,s=y){const C=this.column();return spin(this.rotY(d,-this.phi(y)),C.u,-C.T*this.share(s))},
+ poseQ(p){const C=this.column(),t=C.T*this.share(this.lvl(p))/2,s=Math.sin(t),a=this.phi(p[1])/2;return qm([0,Math.sin(a),0,Math.cos(a)],[C.u[0]*s,C.u[1]*s,C.u[2]*s,Math.cos(t)])},
  // elastic displacement, smoothly interpolated
  dispAt(p){const x=clamp((p[0]-VO[0])/LL,0,LX-1.001),y=clamp((p[1]-VO[1])/LL,0,LY-1.001),z=clamp((p[2]-VO[2])/LL,0,LZ-1.001),i=x|0,j=y|0,k=z|0,a=x-i,b=y-j,c=z-k,U=this.U,o=[0,0,0];
   for(let q=0;q<8;q++){const w=(q&1?a:1-a)*(q&2?b:1-b)*(q&4?c:1-c),n=(i+(q&1)+LX*(j+(q>>1&1)+LY*(k+(q>>2))))*4;o[0]+=U[n]*w;o[1]+=U[n+1]*w;o[2]+=U[n+2]*w}return o},
  // rest position <-> world position of the main piece
- posed(p){const u=this.dispAt(p),q=this.bend([p[0]+u[0],p[1]+u[1],p[2]+u[2]]),r=this.rotY([q[0],0,q[2]-AZ],this.phi(q[1]));return[r[0],q[1],r[2]+AZ]},
- rest(w){const r=this.rotY([w[0],0,w[2]-AZ],-this.phi(w[1])),q=this.unbend([r[0],w[1],r[2]+AZ]);const u=this.dispAt(q);return V.sub(q,this.dispAt(V.sub(q,this.dispAt(V.sub(q,u)))))},
+ // the trunk leans from the base like a bent rod: curved up to the shoulders, straight above them, so neck and head ride along unbent
+ lean(p){const P=this.po,lx=P.lx.x,lz=P.lz.x,h=p[1]-4;if(h<=0||!lx&&!lz)return p;const T=33,e=Math.min(h,T),b=e*e/(2*T)+(h-e),s=e/T,q=e*e*e/(6*T*T)+(h-e)/2;return[p[0]+lx*b,p[1]-(lx*p[0]+lz*(p[2]-AZ))*s-(lx*lx+lz*lz)*q,p[2]+lz*b]},
+ upright(q){let g=q;for(let i=0;i<7;i++){const l=this.lean(g);g=[g[0]+q[0]-l[0],g[1]+q[1]-l[1],g[2]+q[2]-l[2]]}return g},
+ posed(p){const u=this.dispAt(p),q=this.lean(this.bend([p[0]+u[0],p[1]+u[1],p[2]+u[2]])),r=this.rotY([q[0],0,q[2]-AZ],this.phi(q[1]));return[r[0],q[1],r[2]+AZ]},
+ rest(w){const r=this.rotY([w[0],0,w[2]-AZ],-this.phi(w[1])),q=this.unbend(this.upright([r[0],w[1],r[2]+AZ]));const u=this.dispAt(q);return V.sub(q,this.dispAt(V.sub(q,this.dispAt(V.sub(q,u)))))},
  // a push from a bullet, ball or blast. J in N s, applied at rest position p along world direction d
  shove(p,d,J){const P=this.po;if(!P)return;const h=Math.max(0,p[1]-4)/100,k=J*h/4.8;P.lx.v+=d[0]*k*1.5;P.lz.v+=d[2]*k*1.5;P.tw.v+=clamp((d[0]*(p[2]-AZ)-d[2]*p[0])*J*.0042,-4,4);
   if(p[1]>42){const y=(p[1]-46)/100,s=1+1.6*(1-P.nk),c=v=>clamp(v*s,-15,15);P.hp.v+=c(d[2]*J*y*13);P.hr.v+=c(-d[0]*J*y*13);P.hy.v+=c((d[0]*(p[2]-AZ)-d[2]*p[0])*J*.10)}},
@@ -65,8 +84,9 @@ export const pose={
    // a weakened joint keeps part of every bend
    if(k=='hr'){const e=Math.hypot(P.hp.x,P.hr.x),M=.95;if(e>M){P.hp.x*=M/e;P.hr.x*=M/e;P.hp.v*=.6;P.hr.v*=.6}}
    if(hd&&loose>.08&&P.set[k]!==undefined){const x=s.x-T[k];if(Math.abs(x)>.05)P.set[k]=clamp(P.set[k]+x*Math.min(1,dt*3.2*loose),-lim[k],lim[k])}}
+  this.chin();
   P.tr=P.shake*.013*Math.sin(t*57+1);P.shake=(g*.6+(v.con<.7?0:hurt))*tone;if(P.fall&&this.pieces.length>1){const i=this.headPiece();if(i){const q=this.pieces[i];q.w=[P.hp.v*.8+dir[1]*.9,P.hy.v*.5,P.hr.v*.8-dir[0]*.9];q.v=[-P.hr.v*9+dir[0]*22,8,P.hp.v*9+dir[1]*22];P.fall=0}}if(gone&&v.severed)P.hy.x*=Math.exp(-dt*2)},
  // lay the posture over the elastic motion. Returns nothing: it writes into U
- bear(i,x,y,z,j){const U=this.U,P=this.po,h=y-4;if(h>0){const lx=P.lx.x,lz=P.lz.x,b=h*h/72,s=h/36;U[j]+=lx*b;U[j+2]+=lz*b;U[j+1]-=(lx*x+lz*(z+1))*s*.9+(lx*lx+lz*lz)*b*h/90}
-  const sh=P.sh.x*clamp((y-24)/10,0,1)*clamp((46-y)/7,0,1)*clamp((Math.abs(x)-3)/8,0,1);if(sh){U[j+1]+=sh;U[j]-=Math.sign(x)*sh*.22;U[j+2]+=sh*.18}}
+ bear(i,x,y,z,j){const U=this.U,P=this.po;
+  const sh=P.sh.x*clamp((y-24)/10,0,1)*clamp((44.5-y)/6,0,1)*clamp((Math.abs(x)-3)/8,0,1);if(sh){U[j+1]+=sh;U[j]-=Math.sign(x)*sh*.22;U[j+2]+=sh*.18}}
 };

@@ -36,6 +36,7 @@ export const AMMO={
 import {wear} from './wear.js';
 import {pose} from './pose.js';
 import {club} from './club.js';
+import {film} from './film.js';
 export {VO,VS};
 export class Sim{
  async load(buf,progress){ // undo the 3-D predictor, then build the working volumes
@@ -71,7 +72,7 @@ export class Sim{
   this.pieces=[{lo:[VO[0]+.8,VO[1]+1.4,VO[2]+1.6],hi:[VO[0]+VS[0]-.8,VO[1]+VS[1]-.8,VO[2]+VS[2]-1.8]}];
   this.cav=[];this.shots=[];this.metal=[];this.blade=null;this.ball=null;this.club=null;this.late=[];this.wounds=[];this.riv=[];this.blobs=[];this.flash=0;this.flashP=[0,30,0];this.torch=null;this.grab=null;this.relabel=false;this.job=null;this.fluidLost=0;
   this.pn=0;this.pm=this.pm||12000;this.pp=this.pp||new Float32Array(this.pm*4);this.pv=this.pv||new Float32Array(this.pm*4);this.age=this.age||new Float32Array(this.pm);
-  this.vol=5000;this.leaks=[];this.flow=0;this.lost=0;this.pool=0;this.vcut=[];this.vit={P:93,hr:72,ph:0,br:0,con:1,trauma:0,anoxia:0,brain:0,heart:0,lung:0,severed:false,dead:false,cord:0,o2:1,air:0,rate:15,col:[0,0],hole:[0,0],cause:'',flinch:0,droop:0,sway:0,hb:0,hh:0,stun:0,rh:'sinus',bleed:0,hp:null};this.freshFace();this.freshPose();this.clearFloor=true;this.lattice();if(this.ug)this.u.set(this.ug);else this.settle();this.last=null}
+  this.vol=5000;this.leaks=[];this.flow=0;this.lost=0;this.pool=0;this.vcut=[];this.vit={P:93,hr:72,ph:0,br:0,con:1,trauma:0,anoxia:0,brain:0,heart:0,lung:0,severed:false,dead:false,cord:0,o2:1,air:0,rate:15,col:[0,0],hole:[0,0],cause:'',flinch:0,droop:0,sway:0,hb:0,hh:0,stun:0,rh:'sinus',bleed:0,hp:null};this.freshFace();this.freshPose();this.freshFilm();this.clearFloor=true;this.lattice();if(this.ug)this.u.set(this.ug);else this.settle();this.last=null}
  touch(k,lo,hi){if(k=='G')this.gver=(this.gver||0)+1;if(k=='G'&&this.lk){const d=this.nd;this.nd=d?[d[0].map((v,i)=>Math.min(v,lo[i])),d[1].map((v,i)=>Math.max(v,hi[i]))]:[[...lo],[...hi]]}
   const m=k=='S'?[SX,SY,SZ]:[NX,NY,NZ],d=this.dirty[k];lo=lo.map((v,i)=>clamp(Math.floor(v),0,m[i]));hi=hi.map((v,i)=>clamp(Math.ceil(v),0,m[i]));if(hi.some((v,i)=>v<=lo[i]))return;
   this.dirty[k]=d?[d[0].map((v,i)=>Math.min(v,lo[i])),d[1].map((v,i)=>Math.max(v,hi[i]))]:[lo,hi]}
@@ -82,12 +83,12 @@ export class Sim{
  ix(p){const x=Math.floor((p[0]-VO[0])/H),y=Math.floor((p[1]-VO[1])/H),z=Math.floor((p[2]-VO[2])/H);return x<0||y<0||z<0||x>=NX||y>=NY||z>=NZ?-1:x+NX*(y+NY*z)}
  grad(p,e=.3){return V.norm([this.sG([p[0]+e,p[1],p[2]])-this.sG([p[0]-e,p[1],p[2]]),this.sG([p[0],p[1]+e,p[2]])-this.sG([p[0],p[1]-e,p[2]]),this.sG([p[0],p[1],p[2]+e])-this.sG([p[0],p[1],p[2]-e])])}
  toLocal(i,p){if(!i)return this.rest(p);const P=this.pieces[i],d=V.sub(p,P.x),R=P.R;return[R[0]*d[0]+R[3]*d[1]+R[6]*d[2]+P.c[0],R[1]*d[0]+R[4]*d[1]+R[7]*d[2]+P.c[1],R[2]*d[0]+R[5]*d[1]+R[8]*d[2]+P.c[2]]}
- dirLocal(i,d){if(!i)return this.back(d,this.wy??30);const R=this.pieces[i].R;return[R[0]*d[0]+R[3]*d[1]+R[6]*d[2],R[1]*d[0]+R[4]*d[1]+R[7]*d[2],R[2]*d[0]+R[5]*d[1]+R[8]*d[2]]}
- dirWorld(i,d){if(!i)return this.out(d,this.wy??30);const R=this.pieces[i].R;return[R[0]*d[0]+R[1]*d[1]+R[2]*d[2],R[3]*d[0]+R[4]*d[1]+R[5]*d[2],R[6]*d[0]+R[7]*d[1]+R[8]*d[2]]}
- toWorld(i,p){if(!i){this.wy=p[1];return this.posed(p)}const P=this.pieces[i];return V.add(P.x,this.dirWorld(i,V.sub(p,P.c)))}
+ dirLocal(i,d){if(!i)return this.back(d,this.wy??30,this.ws??30);const R=this.pieces[i].R;return[R[0]*d[0]+R[3]*d[1]+R[6]*d[2],R[1]*d[0]+R[4]*d[1]+R[7]*d[2],R[2]*d[0]+R[5]*d[1]+R[8]*d[2]]}
+ dirWorld(i,d){if(!i)return this.out(d,this.wy??30,this.ws??30);const R=this.pieces[i].R;return[R[0]*d[0]+R[1]*d[1]+R[2]*d[2],R[3]*d[0]+R[4]*d[1]+R[5]*d[2],R[6]*d[0]+R[7]*d[1]+R[8]*d[2]]}
+ toWorld(i,p){if(!i){this.wy=p[1];this.ws=this.lvl(p);return this.posed(p)}const P=this.pieces[i];return V.add(P.x,this.dirWorld(i,V.sub(p,P.c)))}
  solid(i,p){const q=this.ix(p);if(q<0||this.L[q]!=i)return 1;const g=this.sG(p),b=dec(this.A[q*4]);return Math.min(g,b)}
  ray(ro,rd,max=400){let best=null;for(let i=0;i<this.pieces.length;i++){const o=i?this.toLocal(i,ro):ro,d=i?this.dirLocal(i,rd):rd,P=this.pieces[i],M=i?1:9;let t0=0,t1=max;for(let a=0;a<3;a++){let u=(P.lo[a]-M-o[a])/d[a],v=(P.hi[a]+M-o[a])/d[a];if(u>v)[u,v]=[v,u];t0=Math.max(t0,u);t1=Math.min(t1,v)}
-   for(let t=t0;t<t1;){const p=V.add(o,d,t);const q=i?p:this.rest(p),g=this.sG(q);const k=this.ix(q);if(g<.02||(k>=0&&this.A[k*4]<127)){if(k>=0&&this.L[k]==i){if(!best||t<best.t)best={t,i,p:q,w:V.add(ro,rd,t),d};break}}t+=Math.max(.08,Math.min(g*(i?.8:.6),k>=0&&this.L[k]!=i?.3:9))}}if(best&&!best.i){this.wy=best.p[1];best.d=this.dirLocal(0,rd)}return best}
+   for(let t=t0;t<t1;){const p=V.add(o,d,t);const q=i?p:this.rest(p),g=this.sG(q);const k=this.ix(q);if(g<.02||(k>=0&&this.A[k*4]<127)){if(k>=0&&this.L[k]==i){if(!best||t<best.t)best={t,i,p:q,w:V.add(ro,rd,t),d};break}}t+=Math.max(.08,Math.min(g*(i?.8:.6),k>=0&&this.L[k]!=i?.3:9))}}if(best&&!best.i){this.wy=best.p[1];this.ws=this.lvl(best.p);best.d=this.dirLocal(0,rd)}return best}
  // --- editing the volume ---------------------------------------------------
  box(lo,hi,fn){const a=[0,1,2].map(i=>clamp(Math.floor((lo[i]-VO[i])/H-.5),0,[NX,NY,NZ][i]-1)),b=[0,1,2].map(i=>clamp(Math.ceil((hi[i]-VO[i])/H-.5)+1,0,[NX,NY,NZ][i]));
   for(let z=a[2];z<b[2];z++)for(let y=a[1];y<b[1];y++){let i=a[0]+NX*(y+NY*z);for(let x=a[0];x<b[0];x++,i++)fn(i,VO[0]+(x+.5)*H,VO[1]+(y+.5)*H,VO[2]+(z+.5)*H)}
@@ -156,7 +157,7 @@ export class Sim{
   for(const c of cs)if(drop.has(c.k)){const lo=c.lo.map(v=>v-1),hi=c.hi.map(v=>v+1);this.touch('G',lo,hi);this.touch('A',lo,hi)}
   for(const l in seen)Object.assign(this.pieces[l],{lo:cm(seen[l],'lo'),hi:cm(seen[l],'hi')});
   for(const c of fresh)this.freed=true;for(const c of fresh){const p=c.s.map((v,i)=>VO[i]+(v/c.n+.5)*H),lo=cm(c,'lo'),hi=cm(c,'hi'),m=c.n*H**3*1.05,d=V.sub(hi,lo),I=[d[1]*d[1]+d[2]*d[2],d[0]*d[0]+d[2]*d[2],d[0]*d[0]+d[1]*d[1]].map(v=>v*m/14),par=this.pieces[c.l];
-   const P={lo,hi,c:p,m,I,x:this.toWorld(c.l,p),q:c.l?[...par.q]:this.poseQ(p[1]),v:c.l?[...par.v]:[0,0,0],w:c.l?[...par.w]:[0,0,0],pts:[],still:0};this.pieces.push(P);this.rotm(P)}
+   const P={lo,hi,c:p,m,I,x:this.toWorld(c.l,p),q:c.l?[...par.q]:this.poseQ(p),v:c.l?[...par.v]:[0,0,0],w:c.l?[...par.w]:[0,0,0],pts:[],still:0};this.pieces.push(P);this.rotm(P)}
   if(!seen[0]&&this.pieces.length)this.pieces[0].lo=this.pieces[0].hi=[0,-90,0];
   for(let p=1;p<this.pieces.length;p++)this.hull(p);yield;this.net();if(fresh.length&&this.cutDir)for(const c of fresh){const P=this.pieces[c.to];P.v=V.add(P.v,this.cutDir,30);}
   return fresh.length}
@@ -222,7 +223,11 @@ export class Sim{
   const rate=v.dead||apnea?0:v.con<.22?8:v.con<.78?27:15+17*ss(.12,.5,air)+8*ss(.1,.3,loss);v.rate=rate;v.br+=rate/60*dt;v.amp=(v.amp??1)+((v.dead||apnea?0:v.con<.22?.55:v.con<.78?.75:1)-(v.amp??1))*(1-Math.exp(-dt*1.2));
   v.droop+=((v.con<.22||v.dead?1:v.con<.78?.28*(1-v.con)/.5:0)-v.droop)*(1-Math.exp(-dt*(v.con<.22?1.7:.8)));v.sway+=dt*(v.dead?0:1)}
  // breathing, pulse and head carriage, laid over the elastic motion of the torso
- body(){const U=this.U,v=this.vit;let mx=0;const on=this.alive!==0,b=on?(.5-.5*Math.cos(v.br*2*PI))*(v.amp??1):0,h=on?this.beat()*.05*clamp(v.P/93,0,1):0,al=on?clamp(v.con*1.3,0,1):0,_=0;
+ // a skull doesn't bend: whatever the elastic body does up there, the head takes it as one shift and one small turn
+ stiffen(){const U=this.U,n=[],c=[0,0,0],m=[0,0,0];for(let i=0;i<this.act.length;i++){if(!this.act[i]||this.own[i]||this.free[i])continue;const p=[VO[0]+i%LX*LL,VO[1]+(i/LX|0)%LY*LL,VO[2]+(i/(LX*LY)|0)*LL];if(this.lvl(p)<47.5||Math.abs(p[0])>9.5)continue;n.push([i*4,p]);for(let a=0;a<3;a++){c[a]+=p[a];m[a]+=U[i*4+a]}}
+  if(n.length<8)return;for(let a=0;a<3;a++){c[a]/=n.length;m[a]/=n.length}const w=[0,0,0];let I=0;for(const[j,p]of n){const d=V.sub(p,c),u=[U[j]-m[0],U[j+1]-m[1],U[j+2]-m[2]],x=V.cross(d,u);w[0]+=x[0];w[1]+=x[1];w[2]+=x[2];I+=V.dot(d,d)}for(let a=0;a<3;a++)w[a]*=1.5/I;
+  for(const[j,p]of n){const k=clamp((this.lvl(p)-46.5)/2.5,0,1),r=V.cross(w,V.sub(p,c));for(let a=0;a<3;a++)U[j+a]+=(m[a]+r[a]-U[j+a])*k}}
+ body(){this.stiffen();const U=this.U,v=this.vit;let mx=0;const on=this.alive!==0,b=on?(.5-.5*Math.cos(v.br*2*PI))*(v.amp??1):0,h=on?this.beat()*.05*clamp(v.P/93,0,1):0,al=on?clamp(v.con*1.3,0,1):0,_=0;
   for(let i=0,n=this.act.length;i<n;i++){const j=i*4;if(!this.own[i]&&!this.free[i]){const x=VO[0]+i%LX*LL,y=VO[1]+(i/LX|0)%LY*LL,z=VO[2]+(i/(LX*LY)|0)*LL;let c=clamp((y-12)/12,0,1)*clamp((48-y)/8,0,1);if(c>0){U[j]+=x*.017*b*c;U[j+1]+=.22*b*c*clamp((y-28)/14,0,1);U[j+2]+=(z>0?z*.048:z*.012)*b*c;const q=Math.exp(-((x-3)**2+(y-34)**2+(z-3)**2)/42)*h*6;U[j]+=(x-3)*.05*q;U[j+2]+=(z-1)*.05*q}
     this.bear(i,x,y,z,j)}
    mx=Math.max(mx,Math.abs(U[j]),Math.abs(U[j+1]),Math.abs(U[j+2]))}this.mxU=mx}
@@ -233,19 +238,16 @@ export class Sim{
      const x=pp[j],y=pp[j+1],z=pp[j+2];
      if(y<r*.6||(y<3.1+r*.5&&Math.abs(x)<17.7&&Math.abs(z)<11.7)){if(k<.5){const s=Math.hypot(pv[j],pv[j+2]);this.splat([x,0,z],clamp(r*(2.3+Math.abs(pv[j+1])*.0035)*(.86+.14*(this.gore||2.5)),.22,3.6),clamp(.34+r*1.6,0,.9));if(s>90&&y<1.5)for(let q=0;q<2;q++)this.splat([x+pv[j]/s*rnd(.5,2.6),0,z+pv[j+2]/s*rnd(.5,2.6)],clamp(r*1.5,.18,.8),.5);dead=true}
       else{pv[j+1]=Math.abs(pv[j+1])*.28;pv[j]*=.7;pv[j+2]*=.7;pp[j+1]=(y<2?0:3.1)+r*.6;if(Math.abs(pv[j+1])<14){age[i]=-1;if(!this.dry&&k<1.5&&y<2)this.splat([x,0,z],r*1.3,.35)}}}
-     else if(x>-28&&x<28&&y<70&&z>-22&&z<23&&k<.5){const p=this.rest([x,y,z]);const g=this.sG(p),q=this.ix(p);if(g<0&&q>=0&&!this.L[q]){const n=this.grad(p),vn=pv[j]*n[0]+pv[j+1]*n[1]+pv[j+2]*n[2];if(vn<0){this.stain(p,Math.max(.5,r*3.2),0,.62,.3);if(r>.13&&this.riv.length<18+18*(this.gore||2.5)&&rnd()<.35)this.riv.push({p:V.add(p,n,-g),a:r*22,s:rnd(3,8),w:rnd(9)});dead=true}}}
+     else if(x>-28&&x<28&&y<70&&z>-22&&z<23&&k<.5){const p=this.rest([x,y,z]);const g=this.sG(p),q=this.ix(p);if(g<0&&q>=0&&!this.L[q]){const n=this.grad(p),vn=pv[j]*n[0]+pv[j+1]*n[1]+pv[j+2]*n[2];if(vn<0){const o=V.add(p,n,-g),sp=Math.hypot(pv[j],pv[j+1],pv[j+2]),vd=this.back([pv[j],pv[j+1],pv[j+2]],p[1],this.lvl(p));this.lay(o,n,r*rnd(1.3,1.9),rnd(70,150),vd,r*rnd(1.4,1.8+Math.min(2,sp/200)));if(r>.10&&rnd()<.5)this.bead(o,Math.min(.12,4.2*r*r*r*2.2));dead=true}}}
      if(x*x+z*z>240*240)dead=true}}
    if(dead){const e=--this.pn;if(e!=i){for(let a=0;a<4;a++){pp[j+a]=pp[e*4+a];pv[j+a]=pv[e*4+a]}age[i]=age[e];i--}}}
-  for(let i=this.riv.length-1;i>=0;i--){const r=this.riv[i],n=this.grad(r.p),g=n[1];let d=[n[0]*g,-1+g*g,n[2]*g];const l=V.len(d);if(l<.35){r.o=r.o||V.norm([gauss(),0,gauss()+.35]);const q=V.dot(r.o,n);d=V.add(d,V.sub(r.o,V.mul(n,q)),.4)}const wob=(noise(r.p[1]*.33,r.w,1)-.5)*1.5+(noise(r.p[1]*1.3,r.w,7)-.5)*.5,sd=V.cross(n,d);d=V.norm(V.add(d,sd,wob));const st=r.s*Math.min(1,l+.35)*dt;r.p=V.add(r.p,d,st);const e=this.sG(r.p);r.p=V.add(r.p,n,-clamp(e,-.5,.5));r.a-=st*.5+dt*.12;r.k=(r.k||0)+st;if(r.k>.14){r.k=0;this.stain(r.p,r.r=r.r||rnd(.36,.56),0,.86,.12)}
-   if(r.p[1]<3.5){if(rnd()<.5)this.ev.push(['drip']);const o=[n[0],0,n[2]],q=[r.p[0]+o[0]*.8,0,r.p[2]+o[2]*.8];this.splat(q,rnd(1.,2.2),.45);const ex=Math.abs(n[2])>.5?(12.6-Math.abs(r.p[2]))/Math.max(.3,Math.abs(n[2])):(18.6-Math.abs(r.p[0]))/Math.max(.3,Math.abs(n[0]));for(let e=.8;e<ex;e+=1.1)this.splat(V.add(r.p,o,e),rnd(.6,1.2),.34);for(let e=0;e<3;e++)this.splat(V.add(V.add(r.p,o,ex+rnd(.4,2.6)),[gauss()*1.4,0,0]),rnd(1.,2.8),.42);r.a=0}
-   if(r.a<=0||Math.abs(e)>1.5){if(r.own)r.own.st--;if(Math.abs(e)>1.5&&!this.dry)this.spawn(this.toWorld(0,r.p),[0,-6,0],rnd(.12,.2),0);this.riv.splice(i,1)}}
+  this.beads(dt);this.seep(dt);
   const G=this.more(),Pf=Math.max(this.pressure()/100,.02),beat=this.beat(),live=this.alive===0||!this.vit.still;
   for(let i=this.wounds.length-1;i>=0;i--){const w=this.wounds[i];if(!this.pieces[w.i])w.i=0;if(this.dry||this.vol<=0){this.wounds.length=0;break}w.b*=Math.exp(-dt/(live?w.k:6));const at=this.ix(w.p);if(at>=0)w.i=this.L[at]||w.i;
    const f=w.b*Pf*G;if(w.b<.12){this.wounds.splice(i,1);continue}
    if(w.art&&!w.cov&&f>1.2){w.acc=(w.acc||0)+dt*Math.min(90,14+f*2.6)*(w.i?.4:Math.max(0,beat*1.7-.25));while(w.acc>1){w.acc--;const p=this.toWorld(w.i,w.p),n=this.dirWorld(w.i,w.n),v=(45+175*Math.min(1,w.b/34))*(.35+.75*beat)*Math.sqrt(Pf);this.spawn(V.add(p,n,.3),V.add(V.mul(jit(V.norm(V.add(n,[0,.12,0])),.10),v*rnd(.8,1.1)),[0,0,0]),rnd(.07,.17),0)}}
    else if(f>5){w.acc=(w.acc||0)+dt*Math.min(9,f*.35);while(w.acc>1){w.acc--;const p=this.toWorld(w.i,w.p),n=this.dirWorld(w.i,w.n);this.spawn(V.add(p,n,.4),V.mul(jit(n,.3),rnd(4,16)),rnd(.10,.2),0)}}
-   // streams down the skin
-   w.wait=(w.wait||0)-dt;w.st=w.st||0;const most=f<.25?0:Math.min(5,1+f/7|0);if(!w.i&&w.wait<0&&w.st<most&&this.riv.length<44){w.wait=f>4?rnd(.12,.35):rnd(.5,1.4);w.st++;w.sd=w.sd??rnd(90);this.riv.push({own:w,p:V.add(w.p,[gauss()*(.12+.05*Math.min(8,f)),-.25,gauss()*.15]),a:9+f*9,s:clamp(3.2+f*.8,3,15)*rnd(.85,1.15),w:w.sd+w.st*.7,r:clamp(.27+.045*Math.sqrt(f)*rnd(.8,1.4),.26,.62)})}}}
+   if(f>.12)this.weep(w,f,dt);}}
  spread(){while(this.lost-this.pool>3){this.pool+=3;const s=1.5+1.02*Math.sqrt(this.pool),a=rnd(2*PI),q=[Math.cos(a),Math.abs(Math.sin(a))],e=Math.min(4.6,1.6+s*.16),r=Math.max(0,s*(.80+.45*noise(q[0]*1.6+7,q[1]*1.6,2+(this.vt||0)))-e*.55)*(Math.random()<.65?rnd(.72,1):Math.sqrt(Math.random())),x=(this.lx||0)*.8+Math.cos(a)*r*1.2,z=14.5+Math.abs(Math.sin(a))*r*1.25;this.splat([x,0,z],e*rnd(.85,1.15),.5);if(rnd()<.3)this.splat([(this.lx||0)*.8+gauss()*s*.4,0,13+rnd(1)],rnd(1.2,2.2),.4)}}
  wound(i,p,n,b,k,art){if(!this.dry&&this.wounds.length<34){const w={i,p,n,b,k,art};this.wounds.push(w);return w}}
  // --- projectiles ---------------------------------------------------------------
@@ -335,5 +337,5 @@ export class Sim{
  busy(){return(this.alive!==0&&(!this.vit.dead||this.vit.hr>0||this.vit.droop<.985))||this.job||this.relabel||this.shots.length||this.cav.length||this.blade||this.ball||this.club||this.late.length||this.bl||this.riv.length||this.wounds.length||this.torch||this.grab||this.motion>.25||this.flash||this.pieces.some((p,i)=>i&&p.still<.4)||this.live()}
  live(){for(let i=0;i<this.pn;i++)if(this.age[i]>=0)return true;return false}
 }
-Object.assign(Sim.prototype,wear,pose,club);
+Object.assign(Sim.prototype,wear,pose,club,film);
 function s0(S,i,w){return S.toLocal(i,w)}
