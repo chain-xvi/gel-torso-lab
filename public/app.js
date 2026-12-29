@@ -71,7 +71,7 @@ function clock(){const e=$('clock');if(paused){e.hidden=false;e.textContent='Pau
 let lastT=0,slowN=0,avg=16,wasBusy=true,dirtyView=true;
 function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-lastT)/1000,.05);const raw=now-lastT;lastT=now;if(document.hidden||manual)return;advance(dt);const busy=S.busy();
  if(busy||dirtyView)acc=0;
- if(opt.q=='auto'){if((busy||dirtyView)&&wasBusy){avg+=(Math.min(raw,160)-avg)*.10;slowN++;
+ if(opt.q=='auto'){if((busy||dirtyView)&&wasBusy&&raw<250){avg+=(Math.min(raw,160)-avg)*.10;slowN++;
    if(avg>38&&scale>.3){cap=scale*.9;capT=now;scale=Math.max(.3,scale*.75);avg=18;slowN=0}
    else if(avg>22.5&&slowN>14&&scale>.3){cap=scale*.97;capT=now;scale=Math.max(.3,scale*.9);avg=18;slowN=0}
    else if(avg<18.2&&slowN>45&&scale<.9){if(now-capT>15000)cap=1;const s=Math.min(.9,scale*1.06);if(s<cap){scale=s}slowN=0}}}else scale=opt.q=='high'?1:.5;
@@ -110,7 +110,7 @@ $('gear').onclick=()=>{const h=$('set').hidden=!$('set').hidden;$('gear').setAtt
 function rotY(d,a){const c=Math.cos(a),s=Math.sin(a);return[d[0]*c+d[2]*s,d[1],-d[0]*s+d[2]*c]}
 function use(t,px,py,end){const r=pick(px,py);if(t=='blade'){const q=pick(end[0],end[1]),n=V.norm(V.cross(r.d,q.d)),D=V.len(V.sub(cam.t,r.o)),a=V.add(r.o,r.d,D),b=V.add(r.o,q.d,D),mid=V.mul(V.add(a,b),.5);let dir=V.sub(b,a);dir=V.norm(V.sub(dir,V.mul(n,V.dot(dir,n))));let ax=V.cross(n,dir);if(V.dot(ax,r.b.z)>0)ax=V.mul(ax,-1);
   // the hilt trails the cut, as it does in a real draw
-  const c=Math.cos(.62),s=Math.sin(.62),d2=V.add(V.mul(dir,c),ax,-s),a2=V.add(V.mul(ax,c),dir,s);S.slash(n,V.dot(n,r.o),d2,a2,V.dot(a,d2)-(S.ray(r.o,r.d)?0:15),V.dot(b,d2)+(S.ray(r.o,q.d)?0:15));S.blade.ax=V.dot(mid,a2);return true}
+  const c=Math.cos(1),s=Math.sin(1),d2=V.add(V.mul(dir,c),ax,-s),a2=V.add(V.mul(ax,c),dir,s);S.slash(n,V.dot(n,r.o),d2,a2,V.dot(a,d2)-(S.ray(r.o,r.d)?0:27),V.dot(b,d2)+(S.ray(r.o,q.d)?0:27));S.blade.ax=V.dot(mid,a2);return true}
  const h=S.ray(r.o,r.d);if(!h)return false;
  if(AMMO[t]){let d=r.d,g=h;if(opt.from=='side'){d=V.norm(rotY([r.d[0],r.d[1]*.35,r.d[2]],.86));const k=S.ray(V.add(V.add(h.w,r.d,3),d,-70),d,110);if(k)g=k;else d=r.d}S.fire(t,g,d)}
  else if(t=='knife'){const d=opt.from=='side'?V.norm(rotY([r.d[0],r.d[1]-.12,r.d[2]],.75)):r.d,k=opt.from=='side'&&S.ray(V.add(h.w,d,-60),d,100),u=V.norm(V.sub([0,1,0],V.mul(d,d[1])));S.stab(k||h,k?d:r.d,k?u:r.b.y)}else if(t=='ball'){const d=opt.from=='side'?V.norm(rotY([r.d[0],r.d[1]*.35-.04,r.d[2]],.6)):r.d;const k=opt.from=='side'&&S.ray(V.add(V.add(h.w,r.d,2),d,-60),d,100);S.throwBall(k||h,k?d:r.d)}else if(t=='blast')S.blast(h);return true}

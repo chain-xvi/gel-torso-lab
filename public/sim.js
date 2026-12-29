@@ -227,7 +227,7 @@ export class Sim{
    if(s.k>=s.P.length-1){const z=s.P[s.P.length-1];this.relabel=true;if(s.w0&&s.ves){s.w0.q+=s.ves*.6;s.w0.tau+=s.ves*.05}if(!s.exit){this.metal.push({i:s.i,p:z.p,d:z.d,r:s.a.r*(s.a.ex>1.3?1.35:1),hl:s.a.hl*.6,m:s.a.metal});if(this.metal.length>6)this.metal.shift()}this.shots.splice(q,1)}}}
  gelbits(p,d,n,v){for(let i=0;i<n;i++)this.spawn(p,V.mul(jit(d,.45),rnd(v*.2,v)),rnd(.06,.34)*rnd(.5,1.2),1)}
  // --- blade, knife, ball, charge, torch -----------------------------------------
- slash(n,c,dir,axis,s0,s1){this.blade={kind:'cut',n,c,dir,axis,s0,s1,s:s0,p:s0,v:(s1-s0)/.030,L:46};this.cutDir=dir;this.ev.push(['swing'])}
+ slash(n,c,dir,axis,s0,s1){this.blade={kind:'cut',n,c,dir,axis,s0,s1,s:s0,p:s0,v:(s1-s0)/.034,L:46};this.cutDir=dir;this.ev.push(['swing'])}
  jets(){const c=this.vcut.sort((a,b)=>a.d-b.d),o=[];this.vcut=[];for(const s of c){if(o.length>7)break;if(o.some(q=>V.len(V.sub(q.p,s.p))<1.1))continue;o.push(s);const big=clamp((122-s.d)/24,.25,1);this.wound(s.i,V.add(s.p,s.n,.3),s.n,60+190*big,5+7*big);this.wound(s.i,V.add(s.p,s.n,-.3),V.mul(s.n,-1),18+40*big,3);this.spray(this.toWorld(s.i,V.add(s.p,s.n,.4)),this.dirWorld(s.i,V.norm(V.add(s.n,this.cutDir,.5))),40*big|0,90,430,.35,.22);this.stain(s.p,1.7,0,.85,.4)}}
  stab(hit,rd,up){this.blade={kind:'stab',hit,dir:rd,n:V.norm(V.cross(rd,up)),up,s:-14,p:0,max:13,v:900,hold:.16,L:13}}
  stepBlade(dt){const B=this.blade;if(!B)return;if(B.kind=='cut'){B.s+=B.v*dt;const to=Math.min(B.s,B.s1);let any=0;
