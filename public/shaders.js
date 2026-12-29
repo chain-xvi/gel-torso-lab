@@ -185,8 +185,12 @@ vec3 nGel(vec3 p,float e){vec3 r;int i;vec2 k=vec2(1,-1);
 // blood on the skin, millimetres. Unrolled around the spine as in film.js; the second channel says how far out it lies
 uniform highp sampler2D uFm;
 float cell(ivec2 c,float R){vec2 t=texelFetch(uFm,ivec2(c.x&2047,clamp(c.y,0,1023)),0).rg;return abs(t.g*25.5-R)<1.6?t.r:0.;}
-bool damp(vec3 r){float x=r.x,z=r.z+1.;vec2 t=texelFetch(uFm,ivec2(vec2(atan(x,z)/6.2831853+.5,(.8*r.y-.6*length(vec2(x,z))+17.)/70.)*vec2(2048,1024)),0).rg;return t.g>0.;}
-float film(vec3 r){float x=r.x,z=r.z+1.,R=length(vec2(x,z));vec2 q=vec2(atan(x,z)/6.2831853+.5,(.8*r.y-.6*R+17.)/70.)*vec2(2048,1024)-.5,f=fract(q);ivec2 c=ivec2(floor(q));
+vec3 wrap(vec3 r){float x=r.x,z=r.z+1.,R=length(vec2(x,z));return vec3((atan(x,z)/6.2831853+.5)*2048.,(.8*r.y-.6*R+17.)/70.*1024.,R);}
+bool damp(vec3 r){return texelFetch(uFm,ivec2(wrap(r).xy),0).g>0.;}
+// thickness, and its slope across the skin in rest space
+float film(vec3 r,out vec3 g){vec3 m=wrap(r);float R=m.z;vec2 q=m.xy-.5,f=fract(q);ivec2 c=ivec2(floor(q)),e=c+ivec2(step(.5,f));
+ float gu=mix(cell(ivec2(c.x+2,e.y),R),cell(ivec2(c.x+3,e.y),R),f.x)-mix(cell(ivec2(c.x-2,e.y),R),cell(ivec2(c.x-1,e.y),R),f.x),gv=mix(cell(ivec2(e.x,c.y+1),R),cell(ivec2(e.x,c.y+2),R),f.y)-mix(cell(ivec2(e.x,c.y-1),R),cell(ivec2(e.x,c.y),R),f.y);
+ g=gu*.25*325.95/(R*R)*vec3(r.z+1.,0,-r.x)+gv*.5*14.6286*vec3(-.6*r.x/R,.8,-.6*(r.z+1.)/R);
  return mix(mix(cell(c,R),cell(c+ivec2(1,0),R),f.x),mix(cell(c+ivec2(0,1),R),cell(c+ivec2(1,1),R),f.x),f.y);}
 vec3 rot(vec3 n,int id){return id==0?dirO(n,gr):normalize(n*mat3(uPI[id]));}
 float inner(vec3 r){vec4 a=texture(uA,(r-VO)/VS);return min(dec(a.r)+(1.-uShow.x)*9.,min(dec(a.g)+(1.-uShow.y)*9.,dec(a.b)-.066+(1.-uShow.z)*9.));}
@@ -333,9 +337,7 @@ vec3 shadeIn(vec3 p,vec3 r,int id,vec3 rd,bool wetSurf){gr=r;
  return col;}
 // running blood: thin parts are a clear red, thick parts go dark, and it bulges and shines like a liquid.
 // c0: what the ray had gathered before it, T: what still gets through there, c: everything gathered in the end
-vec3 gore(vec3 r,vec3 n,vec3 rd,int id,float occ,vec3 c0,vec3 T,vec3 c){float fh=film(r);if(fh<=.012)return c;
- vec3 rn=normalize(id==0?dirI(n,r):mat3(uPI[id])*n);vec3 t1=normalize(cross(rn,abs(rn.y)<.9?vec3(0,1,0):vec3(1,0,0))),t2=cross(rn,t1);const float E=.085;
- float g1=film(r+t1*E)-film(r-t1*E),g2=film(r+t2*E)-film(r-t2*E);vec3 g=t1*g1+t2*g2;gr=r;if(id==0)g=dirO(g,r);else g=g*mat3(uPI[id]);vec3 fn=normalize(n-g*1.1);if(dot(fn,rd)>-.05)fn=normalize(fn-rd*(dot(fn,rd)+.06));
+vec3 gore(vec3 r,vec3 n,vec3 rd,int id,float occ,vec3 c0,vec3 T,vec3 c){vec3 g;float fh=film(r,g);if(fh<=.012)return c;g*=.17;vec3 rn=normalize(id==0?dirI(n,r):mat3(uPI[id])*n);g-=rn*dot(g,rn);gr=r;if(id==0)g=dirO(g,r);else g=g*mat3(uPI[id]);vec3 fn=normalize(n-g*1.1);if(dot(fn,rd)>-.05)fn=normalize(fn-rd*(dot(fn,rd)+.06));
  float a=1.-exp(-(fh-.012)*5.2);vec3 tr=exp(-fh*vec3(1.5,26.,30.)/max(.35,-dot(n,rd)));float nl=sat(dot(fn,uL)*.8+.2);vec3 bc=mix(vec3(.165,.0052,.004),vec3(.050,.0016,.0016),smoothstep(.06,.45,fh))*(nl*2.6*uKey+back(fn)*.55);
  vec3 br=reflect(rd,fn);float bf=.028+.972*pow(1.-sat(-dot(fn,rd)),5.);vec3 sp=min(env(br),vec3(5.))*bf*occ*smoothstep(.02,.12,fh);return c0+T*(a*bc+sp)+(c-c0)*(1.-a)*tr*(1.-bf*.8);}
 void main(){
