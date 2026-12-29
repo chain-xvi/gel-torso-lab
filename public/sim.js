@@ -16,11 +16,20 @@ const JT=new Float32Array(32768*3);for(let i=0;i<32768;i++){JT[i*3]=hash(i&31,i>
 function crack(x,y,z){const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z);let d1=9,d2=9;for(let c=-1;c<2;c++)for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const q=((i+a&31)+((j+b&31)<<5)+((k+c&31)<<10))*3,u=i+a+JT[q]-x,v=j+b+JT[q+1]-y,w=k+c+JT[q+2]-z,d=u*u+v*v+w*w;if(d<d1){d2=d1;d1=d}else if(d<d2)d2=d}return Math.sqrt(d2)-Math.sqrt(d1)}
 const dec=a=>(a-128)*(1.2/127),enc=d=>clamp(Math.round(d*(127/1.2))+128,0,255);
 
+// m kg, v m/s, r and hl cm (radius, half length), cd drag, ex expansion, yaw cm travelled before tumbling,
+// flip: goes on base-first after tumbling, frag: breaks up, Y strength of the gel it feels, k cavity size, n pellets, rip extra tearing
 export const AMMO={
+ '22lr':{name:'.22 LR',m:.0026,v:360,r:.285,hl:.35,cd:.35,ex:1,metal:2,k:.62,Y:8e6},
  pistol:{name:'9 mm +P hollow point',m:.008,v:375,r:.45,hl:.42,cd:.70,ex:1.6,metal:1,k:.72,Y:2e5},
- rifle:{name:'5.56 mm rifle',m:.004,v:930,r:.285,hl:.85,cd:.10,ex:1,yaw:8,metal:1,k:.50},
+ '45acp':{name:'.45 ACP hollow point',m:.0149,v:265,r:.573,hl:.45,cd:.60,ex:1.55,metal:1,k:.74,Y:5e5},
+ '44mag':{name:'.44 Magnum hollow point',m:.0156,v:430,r:.545,hl:.55,cd:.52,ex:1.6,metal:1,k:.68,Y:6e5},
+ rifle:{name:'5.56 mm rifle',m:.004,v:930,r:.285,hl:.85,cd:.10,ex:1,yaw:8,frag:1,metal:1,k:.50},
+ '762x39':{name:'7.62 x 39 mm (AK)',m:.008,v:715,r:.395,hl:1.0,cd:.09,ex:1,yaw:9,flip:.36,metal:1,k:.46},
+ '308':{name:'.308 Winchester',m:.0095,v:840,r:.391,hl:1.25,cd:.09,ex:1,yaw:14,flip:.42,metal:1,k:.48},
+ '50bmg':{name:'.50 BMG',m:.042,v:890,r:.65,hl:2.4,cd:.10,ex:1,yaw:11,flip:.30,metal:1,k:.50,cap:12.5,rip:.17},
  slug:{name:'12 ga slug',m:.028,v:460,r:.93,hl:.5,cd:.58,ex:1.37,metal:2,k:.44,Y:9e5},
- buck:{name:'12 ga buckshot',m:.0035,v:400,r:.42,hl:0,cd:.47,ex:1,metal:2,k:.55,Y:1.5e6,n:9}};
+ buck:{name:'12 ga 00 buckshot',m:.0035,v:400,r:.42,hl:0,cd:.47,ex:1,metal:2,k:.55,Y:1.5e6,n:9,sp:.045},
+ bird:{name:'12 ga birdshot, no. 7.5',m:.000082,v:390,r:.12,hl:0,cd:.45,ex:1,metal:2,k:.9,Y:2e6,n:40,sp:.075}};
 
 export class Sim{
  async load(buf,progress){ // undo the 3-D predictor, then build the working volumes
@@ -37,6 +46,7 @@ export class Sim{
   for(const ex of[-2.86,2.73])this.eye(ex,55.73,6.62,A,lab);
   this.vs={brain:[],heart:[],lung:[]};{const all={brain:[],heart:[],lung:[]};for(let z=0,i=0;z<SZ;z++)for(let y=0;y<SY;y++)for(let x=0;x<SX;x++,i++){const j=Math.min(x*2,NX-1)+NX*(Math.min(y*2,NY-1)+NY*Math.min(z*2,NZ-1)),l=lab[i]&15;if(A[j*4+1]<120&&(l==4||l==5))(l==4?all.brain:all.heart).push(j);else if(dec(lu[i])<-.3)all.lung.push(j)}
    for(const k in all){const n=Math.min(260,all[k].length);for(let i=0;i<n;i++)this.vs[k].push(all[k][Math.floor((i+.5)/n*all[k].length)])}}
+  {const c=[0,0,0];for(const q of this.vs.heart){const p=this.pos(q);for(let a=0;a<3;a++)c[a]+=p[a]/this.vs.heart.length}this.hc=c}
   // light blur removes 8-bit steps from the gel surface so reflections stay clean
   {const T=new Float32Array(N3);for(const[st,src,dst]of[[1,G,T],[NX,T,G]])for(let i=0;i<N3;i++)dst[i]=i>=st&&i<N3-st?src[i]*.5+(src[i-st]+src[i+st])*.25:src[i];
    for(let i=0;i<N3;i++)T[i]=i>=XY&&i<N3-XY?G[i]*.5+(G[i-XY]+G[i+XY])*.25:G[i];G.set(T)}
@@ -54,7 +64,7 @@ export class Sim{
   this.pieces=[{lo:[VO[0]+.8,VO[1]+1.4,VO[2]+1.6],hi:[VO[0]+VS[0]-.8,VO[1]+VS[1]-.8,VO[2]+VS[2]-1.8]}];
   this.cav=[];this.shots=[];this.metal=[];this.blade=null;this.ball=null;this.wounds=[];this.riv=[];this.blobs=[];this.flash=0;this.flashP=[0,30,0];this.torch=null;this.grab=null;this.relabel=false;this.job=null;this.fluidLost=0;
   this.pn=0;this.pm=this.pm||12000;this.pp=this.pp||new Float32Array(this.pm*4);this.pv=this.pv||new Float32Array(this.pm*4);this.age=this.age||new Float32Array(this.pm);
-  this.vol=5000;this.lost=0;this.pool=0;this.vcut=[];this.vit={P:93,hr:72,ph:0,br:0,con:1,trauma:0,anoxia:0,brain:0,heart:0,lung:0,severed:false,dead:false,cause:'',flinch:0,droop:0,sway:0,hb:0,hh:0};this.clearFloor=true;this.lattice();if(this.ug)this.u.set(this.ug);else this.settle();this.last=null}
+  this.vol=5000;this.lost=0;this.pool=0;this.vcut=[];this.vit={P:93,hr:72,ph:0,br:0,con:1,trauma:0,anoxia:0,brain:0,heart:0,lung:0,severed:false,dead:false,cause:'',flinch:0,droop:0,sway:0,hb:0,hh:0,stun:0,rh:'sinus',bleed:0,hp:null};this.clearFloor=true;this.lattice();if(this.ug)this.u.set(this.ug);else this.settle();this.last=null}
  touch(k,lo,hi){if(k=='G'&&this.lk){const d=this.nd;this.nd=d?[d[0].map((v,i)=>Math.min(v,lo[i])),d[1].map((v,i)=>Math.max(v,hi[i]))]:[[...lo],[...hi]]}
   const m=k=='S'?[SX,SY,SZ]:[NX,NY,NZ],d=this.dirty[k];lo=lo.map((v,i)=>clamp(Math.floor(v),0,m[i]));hi=hi.map((v,i)=>clamp(Math.ceil(v),0,m[i]));if(hi.some((v,i)=>v<=lo[i]))return;
   this.dirty[k]=d?[d[0].map((v,i)=>Math.min(v,lo[i])),d[1].map((v,i)=>Math.max(v,hi[i]))]:[lo,hi]}
@@ -81,9 +91,9 @@ export class Sim{
    const n=1-ns+ns*2*noise(x*.55,y*.55,z*.55),i=(x+SX*(y+SY*z))*4+ch;S[i]=Math.min(255,Math.max(S[i],amt*255*(1-d*d)*n))}this.touch('S',a,b)}
  seg(a,b,ra,rb,R,opt={}){ // carve a ragged channel from a to b
   const m=Math.max(ra,rb)*1.6+.7,lo=[0,1,2].map(i=>Math.min(a[i],b[i])-m),hi=[0,1,2].map(i=>Math.max(a[i],b[i])+m),d=V.sub(b,a),l2=V.dot(d,d)||1,G=this.G,A=this.A;const sb=opt.bone||0;
-  const M=Math.max(m,sb),bl=lo.map((v,i)=>v+m-M),bh=hi.map((v,i)=>v-m+M);
-  this.box(sb?bl:lo,sb?bh:hi,(i,x,y,z)=>{const u=x-a[0],v=y-a[1],w=z-a[2],h=clamp((u*d[0]+v*d[1]+w*d[2])/l2,0,1),e=Math.hypot(u-d[0]*h,v-d[1]*h,w-d[2]*h),r=(ra+(rb-ra)*h);
-   if(e<m){const n=(noise(x*1.5,y*1.5,z*1.5)-.5)*r*1.1+(noise(x*3.4,y*3.4,z*3.4)-.5)*.22;const c=r+n-e;if(c>G[i])G[i]=c;const j=i*4,ec=enc(c);if(ec>A[j+1])A[j+1]=ec;if(ec>A[j+2])A[j+2]=ec;const bc=enc(Math.min(c,ra*.8+n-e+.1));if(bc>A[j])A[j]=bc}
+  const M=Math.max(m,sb),M2=M*M,bl=lo.map((v,i)=>v+m-M),bh=hi.map((v,i)=>v-m+M);
+  this.box(sb?bl:lo,sb?bh:hi,(i,x,y,z)=>{const u=x-a[0],v=y-a[1],w=z-a[2],h=clamp((u*d[0]+v*d[1]+w*d[2])/l2,0,1),ex=u-d[0]*h,ey=v-d[1]*h,ez=w-d[2]*h,e2=ex*ex+ey*ey+ez*ez;if(e2>M2)return;const e=Math.sqrt(e2),r=(ra+(rb-ra)*h);
+   const j=i*4,ub=r*1.55+.11-e;if(e<m&&ub>-1.2&&(ub>G[i]||enc(ub)>A[j+1]||enc(ub)>A[j+2])){const n=(noise(x*1.5,y*1.5,z*1.5)-.5)*r*1.1+(noise(x*3.4,y*3.4,z*3.4)-.5)*.22;const c=r+n-e;if(c>G[i])G[i]=c;const ec=enc(c);if(ec>A[j+1])A[j+1]=ec;if(ec>A[j+2])A[j+2]=ec;const bc=enc(Math.min(c,ra*.8+n-e+.1));if(bc>A[j])A[j]=bc}
    if(sb&&e<sb&&A[i*4]<150)this.frac(i,x,y,z,e/sb)});}
  frac(i,x,y,z,f,wd=.15){const j=(noise(x*1.9,y*1.9,z*1.9)-.5)*.35;const k=crack(x*.40+3+j*.4,y*.40+j*.4,z*.40)*1.25;const w=wd*(1-f*f);const c=enc((w-k)*1.0);if(c>this.A[i*4])this.A[i*4]=c}
  shatter(p,r){this.box(V.add(p,[-r,-r,-r]),V.add(p,[r,r,r]),(i,x,y,z)=>{const e=Math.hypot(x-p[0],y-p[1],z-p[2]);if(e<r&&this.A[i*4]<150)this.frac(i,x,y,z,e/r,.17)})}
@@ -160,21 +170,26 @@ export class Sim{
  spawn(p,v,r,k,life=0){let i=this.pn;if(i>=this.pm)i=rnd(this.pm)|0;else this.pn++;const j=i*4;this.pp[j]=p[0];this.pp[j+1]=p[1];this.pp[j+2]=p[2];this.pp[j+3]=r;this.pv[j]=v[0];this.pv[j+1]=v[1];this.pv[j+2]=v[2];this.pv[j+3]=k;this.age[i]=life}
  spray(p,d,n,v0,v1,sp,rm=.22){if(this.dry)return;const B=this.gore||2.5;n=n*B|0;rm*=1+.16*(B-1);for(let i=0;i<n;i++){const u=Math.random();this.spawn(V.add(p,[gauss()*.3,gauss()*.3,gauss()*.3]),V.mul(jit(d,sp),v0+(v1-v0)*Math.random()**2),.035+rm*u*u,0)}this.vol=Math.max(0,this.vol-n*.16)}
  pressure(){return this.alive===0?100*Math.pow(Math.max(0,this.vol/5000),1.6):this.vit.P/.93}
- beat(){const f=this.alive===0?(this.t*1.2)%1:this.vit.ph%1;return f<.12?f/.12:Math.exp(-(f-.12)*2.6)}
+ beat(){const f=this.alive===0?(this.t*1.2)%1:this.vit.ph%1;if(this.alive!==0&&this.vit.rh=='vf')return .12+.16*noise(this.t*11,3,8);return f<.12?f/.12:Math.exp(-(f-.12)*2.6)}
  pos(q){return[VO[0]+(q%NX+.5)*H,VO[1]+((q/NX|0)%NY+.5)*H,VO[2]+((q/XY|0)+.5)*H]}
  // how much a blow at p (rest space) with reach r shakes the brain
  shake(p,r,k){let d=99;for(const q of this.vs.brain)d=Math.min(d,V.len(V.sub(this.pos(q),p)));if(d<r)this.vit.trauma=Math.min(1.6,this.vit.trauma+k*(1-d/r));this.vit.flinch=Math.min(1,this.vit.flinch+.5)}
+ nearHeart(p,r){for(const q of this.vs.heart)if(V.len(V.sub(this.pos(q),p))<r)return true;return false}
+ // the heart itself is hit: a = share of its pumping lost, p = where, out = wounds it now empties through
+ heartHit(a,p,i,outs){const v=this.vit;if(this.alive===0||v.dead)return;v.hh+=a;v.hp=v.hp||[...p];v.flinch=1;if(this.dry)return;const f=(v.nh=(v.nh||0)+1)>1?.12:1;for(const o of outs||[]){if(!o)continue;const n=o.n;this.wound(i,o.p,n,(150+260*Math.min(1,a*2))*f,7);this.spray(this.toWorld(i,V.add(o.p,n,.4)),this.dirWorld(i,n),(90+150*Math.min(1,a*2))*f|0,120,620,.26,.3)}}
  state(){const v=this.vit;return v.dead?'Dead':v.con<.22?'Unconscious':v.con<.78?'Fading':'Alive'}
  vitals(dt){const v=this.vit,ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
   for(const k of['brain','heart','lung']){let n=0;for(const q of this.vs[k])if(this.G[q]>-.02||(k!='lung'&&this.A[q*4+1]>=128))n++;v[k]=n/Math.max(1,this.vs[k].length)+(k=='brain'?v.hb:k=='heart'?v.hh:0)}
   const maj=a=>{const c=[0,0,0,0];for(const q of a)c[this.L[q]]++;return c.indexOf(Math.max(...c))};v.severed=maj(this.vs.brain)!=maj(this.vs.heart);
-  const loss=1-this.vol/5000,vf=1-ss(.14,.56,loss),hf=1-clamp(v.heart*4.5,0,1),goal=v.dead?0:93*vf*hf;v.P+=(goal-v.P)*(1-Math.exp(-dt/(goal<v.P?2.2:4)));
-  const hr=v.dead?0:v.con<.05?34+40*vf:72+74*ss(.06,.34,loss)+26*v.flinch-30*ss(.40,.56,loss);v.hr+=(hr-v.hr)*(1-Math.exp(-dt/(v.dead?.8:1.6)));if(v.dead&&v.hr<3)v.hr=0;v.ph+=v.hr/60*dt;
-  v.trauma=Math.max(0,v.trauma-dt*.085);v.flinch*=Math.exp(-dt*.9);
+  const loss=1-this.vol/5000,vf=1-ss(.14,.56,loss),hf=(1-clamp(v.heart*3.6,0,1))*(v.stun>0?.45:1),goal=v.dead?0:93*vf*hf;v.P+=(goal-v.P)*(1-Math.exp(-dt/(goal<v.P?(v.heart>.03?1.3:2.2):4)));
+  const hr=v.dead||v.rh=='vf'?0:v.rh=='vt'?188:v.con<.05?34+40*vf:72+74*ss(.06,.34,loss)+26*v.flinch-30*ss(.40,.56,loss);v.hr+=(hr-v.hr)*(1-Math.exp(-dt/(v.dead||v.rh!='sinus'?.5:1.6)));if(v.dead&&v.hr<3)v.hr=0;v.ph+=v.hr/60*dt;
+  v.trauma=Math.max(0,v.trauma-dt*.085);v.stun=Math.max(0,v.stun-dt);
+  v.rh=v.dead?'flat':v.heart>.22?'vf':v.heart>.03||v.stun>0?'vt':'sinus';
+  if(v.hp&&!this.dry&&v.bleed<46&&this.vol>1200){v.bt=(v.bt||0)+dt;while(v.bt>.12){v.bt-=.12;v.bleed++;const s=1+v.bleed*.10;this.stain([v.hp[0]+gauss()*s,v.hp[1]-v.bleed*.07+gauss()*s*.8,v.hp[2]+gauss()*s*.7],rnd(1.1,2.3),0,.62,.6);this.vol-=14}}v.flinch*=Math.exp(-dt*.9);
   const ox=1-ss(.18,.6,v.lung),want=v.severed||v.brain>.10?0:clamp((v.P-34)/36,0,1)*(.35+.65*ox)*(1-clamp(v.brain*7,0,1))*(v.trauma>.3?0:1);
   v.con+=clamp(want-v.con,-dt*(v.severed||v.brain>.10||v.trauma>.3?5:.17),dt*.13);v.con=clamp(v.con,0,1);
   const gone=v.severed||v.brain>.10;v.anoxia=gone||v.P<30||v.lung>.8?v.anoxia+dt:Math.max(0,v.anoxia-dt*.5);
-  if(!v.dead&&v.anoxia>(gone?2.2:9)){v.dead=true;v.cause=v.severed?'head severed':v.brain>.10?'brain destroyed':v.heart>.12?'heart stopped':v.lung>.8?'lungs destroyed':'blood loss';this.ev.push(['flat'])}
+  if(!v.dead&&v.anoxia>(gone?2.2:9)){v.dead=true;v.cause=v.severed?'head severed':v.brain>.10?'brain destroyed':v.heart>.03?v.hk=='shot'?'shot through the heart':v.hk=='knife'?'stabbed in the heart':'heart destroyed':v.lung>.8?'lungs destroyed':'blood loss';this.ev.push(['flat'])}
   const rate=v.dead?0:v.con<.22?8:v.con<.78?27:15;v.br+=rate/60*dt;v.amp=(v.amp??1)+((v.dead?0:v.con<.22?.55:v.con<.78?.75:1)-(v.amp??1))*(1-Math.exp(-dt*1.2));
   v.droop+=((v.con<.22||v.dead?1:v.con<.78?.28*(1-v.con)/.5:0)-v.droop)*(1-Math.exp(-dt*(v.con<.22?1.7:.8)));v.sway+=dt*(v.dead?0:1)}
  // breathing, pulse and head carriage, laid over the elastic motion of the torso
@@ -200,31 +215,31 @@ export class Sim{
  spread(){while(this.lost-this.pool>7){this.pool+=7;const s=2.5+Math.sqrt(this.pool)*.34*(.7+.12*(this.gore||2.5)),a=rnd(2*PI),r=s*Math.sqrt(Math.random()),x=(this.lx||0)*.8+Math.cos(a)*r*1.25,z=15.5+Math.sin(a)*r*.8+s*.35;this.splat([x,0,z],rnd(1.6,3.4),.34);if(rnd()<.5)this.splat([(this.lx||0)*.8+gauss()*s*.6,0,11+rnd(1)],rnd(1.2,2.4),.4)}}
  wound(i,p,n,q,tau){if(!this.dry&&this.wounds.length<34){const B=this.gore||2.5;this.wounds.push({i,p,n,q:Math.min(q*(.4+.6*B),620),tau:tau*(.75+.35*B)})}}
  // --- projectiles ---------------------------------------------------------------
- fire(kind,hit,dirW){const b=AMMO[kind],a={...b,v:b.v*(1+gauss()*.018),cd:b.cd*(1+gauss()*.09),yaw:b.yaw&&b.yaw*(1+gauss()*.3)},n=a.n||1,res=[];for(let s=0;s<n;s++){const d=n>1?jit(dirW,.045):jit(dirW,.004);let h=hit;if(n>1){h=this.ray(V.add(hit.w,d,-60),d,140);if(!h)continue}res.push(this.track(a,h,d,s))}
+ fire(kind,hit,dirW){const b=AMMO[kind],a={...b,wq:Math.pow(b.n||1,-.85),v:b.v*(1+gauss()*.018),cd:b.cd*(1+gauss()*.09),yaw:b.yaw&&b.yaw*(1+gauss()*.3)},n=a.n||1,res=[];for(let s=0;s<n;s++){const d=n>1?jit(dirW,a.sp||.045):jit(dirW,.004);let h=hit;if(n>1){h=this.ray(V.add(hit.w,d,-60),d,140);if(!h)continue}res.push(this.track(a,h,d,s))}
   const m=res.filter(Boolean);if(!m.length)return;const E=m.reduce((x,r)=>x+r.E0,0);this.last={name:a.name,v0:Math.round(a.v),E,m,n};this.ev.push(['shot',kind]);return m[0]}
- track(a,hit,dW,s){const i=hit.i;let d=V.norm(this.dirLocal(i,dW)),p=V.add(hit.p,d,-.3),v=a.v;const ds=.4,P=[],bone0=0;let t=0,dep=0,inn=false,ex=1,yaw=0,left=0,bones=[],ent=null,exit=null,E=.5*a.m*v*v;const E0=E,Ar=PI*(a.r/100)**2;let gap=0;
+ track(a,hit,dW,s){const i=hit.i;let d=V.norm(this.dirLocal(i,dW)),p=V.add(hit.p,d,-.3),v=a.v;const ds=.4,P=[],bone0=0;let t=0,dep=0,inn=false,ex=1,yaw=0,left=0,bones=[],ent=null,exit=null,E=.5*a.m*v*v;const E0=E,Ar=PI*(a.r/100)**2;let gap=0,hitB=0,dep0=0;
   for(let k=0;k<420;k++){const g=this.sG(p),q=this.ix(p),mine=q>=0&&this.L[q]==i,B=mine&&this.A[q*4]<128,G=mine&&g<0;let F=0;
-   if(G||B){gap=0;if(!ent){ent=p}dep+=ds;ex=Math.min(a.ex,ex+(a.ex-1)*ds/2.2+(B?.1:0));if(a.yaw)yaw=Math.max(yaw,clamp((dep-a.yaw+(B?4:0))/5,0,1));const lung=this.S0[(((q%NX)>>1)+SX*(((q/NX|0)%NY>>1)+SY*((q/XY|0)>>1)))*4+2]>128&&!B?.38:1;const A=lung*(a.yaw?Ar*(1+yaw*3.4):Ar*ex*ex),cd=a.yaw?a.cd+yaw*.62:a.cd;F=.5*1040*cd*A*v*v+(B?3.2e7:(a.Y||9e5))*A;
+   if(G||B){gap=0;if(!ent){ent=p}dep+=ds;ex=Math.min(a.ex,ex+(a.ex-1)*ds/2.2+(B?.1:0));if(B&&a.yaw&&!hitB){hitB=1;dep0=Math.min(4,Math.max(0,a.yaw-dep))}if(a.yaw){const y=(dep-a.yaw+dep0)/5;yaw=a.flip?(y<1?clamp(y,0,1):Math.max(a.flip,1-(y-1)/2.4)):Math.max(yaw,clamp(y,0,1))}const lung=this.S0[(((q%NX)>>1)+SX*(((q/NX|0)%NY>>1)+SY*((q/XY|0)>>1)))*4+2]>128&&!B?.38:1;const A=lung*(a.yaw?Ar*(1+yaw*3.4):Ar*ex*ex),cd=a.yaw?a.cd+yaw*.62:a.cd;F=.5*1040*cd*A*v*v+(B?3.2e7:(a.Y||9e5))*A;
      if(B){d=jit(d,a.m<.005?.05:.022);if(!bones.length||P.length-bones[bones.length-1]>2)bones.push(P.length)}else d=jit(d,.003+.006*yaw)}
    else if(ent){gap+=ds;if(!exit&&gap>.7)exit=V.add(p,d,-gap)}
    const dE=F*ds/100;P.push({p,d,v,t,dE:dE/ds,B,G:G||B});E-=dE;t+=ds/100/Math.max(v,30);if(E<.5*a.m*32*32){break}v=Math.sqrt(2*E/a.m);p=V.add(p,d,ds);if(ent&&gap>14)break;if(!ent&&k>30)return null}
   if(!ent)return null;const st=P[0].p,en=P[P.length-1].p;let last=P.length-1;while(last>2&&!P[last].G)last--;const A=P[0].p,Bp=P[last].p,ch=V.sub(Bp,A),len=Math.max(V.len(ch),1),cd=V.mul(ch,1/len);
-  const R=new Float32Array(64),off=new Float32Array(192),tm=new Float32Array(64);let pk=0;for(let k=0;k<64;k++){const f=k/63*last,j=Math.min(last,Math.round(f));let e=0,w=0;for(let q=-4;q<=4;q++){const b=P[j+q];if(b){e+=b.dE;w++}}const g=-this.sG(P[j].p);let r=a.k*Math.sqrt(Math.max(0,e/w));r=Math.min(r,8.2);const edge=clamp(k/9,0,1),ed2=clamp((63-k)/(exit?7:14),0,1);r*=(.42+.58*Math.sin(edge*PI/2))*(exit?.45+.55*ed2:Math.sqrt(ed2));if(!P[j].G)r*=.3;R[k]=r;if(r>pk)pk=r;const o=V.sub(P[j].p,V.add(A,cd,len*k/63));off.set(o,k*3);tm[k]=P[j].t}
-  const frags=[];if(a.yaw){const j=P.findIndex((q,x)=>x>4&&q.G&&q.v>720&&q.v<a.v*.93);if(j>0)for(let n=0;n<11;n++){const st=P[Math.min(last,j+(rnd(12)|0))],dd=jit(st.d,.38),L=rnd(2.2,7.5);frags.push({k:P.indexOf(st),a:st.p,b:V.add(st.p,dd,L),r:rnd(.07,.16)})}}
+  const R=new Float32Array(64),off=new Float32Array(192),tm=new Float32Array(64);let pk=0;for(let k=0;k<64;k++){const f=k/63*last,j=Math.min(last,Math.round(f));let e=0,w=0;for(let q=-4;q<=4;q++){const b=P[j+q];if(b){e+=b.dE;w++}}const g=-this.sG(P[j].p);let r=a.k*Math.sqrt(Math.max(0,e/w));r=Math.min(r,a.cap||8.2);const edge=clamp(k/9,0,1),ed2=clamp((63-k)/(exit?7:14),0,1);r*=(.42+.58*Math.sin(edge*PI/2))*(exit?.45+.55*ed2:Math.sqrt(ed2));if(!P[j].G)r*=.3;R[k]=r;if(r>pk)pk=r;const o=V.sub(P[j].p,V.add(A,cd,len*k/63));off.set(o,k*3);tm[k]=P[j].t}
+  const frags=[];if(a.frag){const j=P.findIndex((q,x)=>x>4&&q.G&&q.v>720&&q.v<a.v*.93);if(j>0)for(let n=0;n<11;n++){const st=P[Math.min(last,j+(rnd(12)|0))],dd=jit(st.d,.38),L=rnd(2.2,7.5);frags.push({k:P.indexOf(st),a:st.p,b:V.add(st.p,dd,L),r:rnd(.07,.16)})}}
   const now=this.t+.40/ a.v;const sh={frags,a,i,P,k:0,t0:now,ent,exit,bones,R,last,len,dW,from:V.add(hit.w,dW,-40),s,E0,E1:exit?.5*a.m*P[P.length-1].v**2:0,v1:exit?P[P.length-1].v:0,depth:dep,peak:pk*2,through:!!exit,trace:P.slice(0,last+1).map(q=>q.dE)};
   if(this.cav.length<4&&(s<4))this.cav.push({i,a:A,d:cd,len,R,off,tm,t0:now,T:.00115*Math.max(pk,1.2)+.0012,pk});this.shots.push(sh);return sh}
- stepShots(){for(let q=this.shots.length-1;q>=0;q--){const s=this.shots[q],e=this.t-s.t0;if(e<0)continue;while(s.k<s.P.length&&s.P[s.k].t<=e){const k=s.k++,c=s.P[k],b=s.P[k+1];if(!b)break;const R=s.R[clamp(Math.round(k/s.last*63),0,63)];
-     if(k%3==0&&c.G&&R>1.2&&this.alive!==0){this.shake(c.p,R*1.15+.6,R*.16);const v=this.vit,near=a=>a.some(q=>V.len(V.sub(this.pos(q),c.p))<1.1);if(near(this.vs.brain))v.hb+=R*.011;if(near(this.vs.heart))v.hh+=R*.016}
-     if(c.G||b.G){const g=-this.sG(c.p),tear=Math.max(0,R-Math.max(g,.6))*.16,r=s.a.r*(c.B?1.1:.8)+.075*R+tear;
-      if(k%2==0){const b2=s.P[k+2]||b;this.seg(c.p,b2.p,r,r,R,{bone:s.bones.some(x=>Math.abs(x-k)<3)?clamp(1+R*.42,1.2,4.2):0})}
+ stepShots(){for(let q=this.shots.length-1;q>=0;q--){const s=this.shots[q],e=this.t-s.t0;if(e<0)continue;while(s.k<s.P.length&&s.P[s.k].t<=e&&this.bud<3){const k=s.k++,c=s.P[k],b=s.P[k+1];if(!b)break;const R=s.R[clamp(Math.round(k/s.last*63),0,63)];
+     if(k%3==0&&c.G&&R>1.2&&this.alive!==0){this.shake(c.p,R*1.15+.6,R*.16);const v=this.vit,near=a=>a.some(q=>V.len(V.sub(this.pos(q),c.p))<1.1);if(near(this.vs.brain))v.hb+=R*.011;if(near(this.vs.heart)){v.hh+=R*.016;v.hp=v.hp||[...c.p];v.hk='shot';s.heart=(s.heart||0)+R*.016}}
+     if(c.G||b.G){const g=-this.sG(c.p),tear=Math.max(0,R-Math.max(g,.6))*.16,r=s.a.r*(c.B?1.1:.8)+(.075+(s.a.rip||0))*R+tear;
+      const st=R>6?4:2;if(k%st==0){const b2=s.P[k+st]||s.P[k+2]||b;if(R>6)this.bud++;this.seg(c.p,b2.p,r,r,R,{bone:s.bones.some(x=>Math.abs(x-k)<3)?clamp(1+R*.42,1.2,4.2):0})}
       if(k%3==0){if(!this.dry)this.stain(c.p,r*1.5+.6,0,.8,.7);this.stain(c.p,Math.max(1,R*.72),1,.9,.55)}
       if(k%7==0)this.kick(c.p,s.i,(d,l)=>V.add(V.mul(V.norm(d),R*22*Math.exp(-l/6)),c.d,(s.a.m*c.dE*160)*Math.exp(-l/5)),14);
       for(const fr of s.frags)if(fr.k==k&&this.solid(s.i,fr.a)<0){this.seg(fr.a,fr.b,fr.r,fr.r*.4,0);const md=V.mul(V.add(fr.a,fr.b),.5);this.stain(md,1.1,1,.6,.6);if(!this.dry)this.stain(fr.a,.9,0,.5,.6)}
      if(c.B&&s.bones.includes(k))for(let n=0;n<5+R*2;n++)this.spawn(this.toWorld(s.i,c.p),V.mul(jit(this.dirWorld(s.i,c.d),.6),rnd(80,620)),rnd(.05,.2),2)}
      {const vq=this.ix(c.p);if(vq>=0){const vd=(this.A0[vq*4+2]-128)*(1.2/127);if(vd<.12)s.ves=Math.min(260,(s.ves||0)+(vd<-.25?70:12))}}
-     if(c.p===s.ent||(!s.did&&c.G)){s.did=1;const n=this.grad(c.p);const w=this.toWorld(s.i,c.p),nw=this.dirWorld(s.i,n);this.spray(V.add(w,nw,.5),nw,50+R*16|0,60,680,.55,.16);this.gelbits(w,nw,3+R|0,240);this.wound(s.i,V.add(c.p,n,.1),n,50+R*9,4);s.w0=this.wounds[this.wounds.length-1];this.relabel=true}
-     if(s.exit&&!s.out&&k>=s.last){s.out=1;const w=this.toWorld(s.i,s.exit),d=this.dirWorld(s.i,c.d);this.spray(w,d,150+R*46|0,140,1500,.36,.24);this.gelbits(w,d,8+R*3|0,700);this.wound(s.i,s.exit,c.d,90+R*16+(s.ves||0),5+(s.ves||0)*.05)}}
-   if(s.k>=s.P.length-1){const z=s.P[s.P.length-1];this.relabel=true;if(s.w0&&s.ves){s.w0.q+=s.ves*.6;s.w0.tau+=s.ves*.05}if(!s.exit){this.metal.push({i:s.i,p:z.p,d:z.d,r:s.a.r*(s.a.ex>1.3?1.35:1),hl:s.a.hl*.6,m:s.a.metal});if(this.metal.length>6)this.metal.shift()}this.shots.splice(q,1)}}}
+     if(c.p===s.ent||(!s.did&&c.G)){s.did=1;const n=this.grad(c.p);const w=this.toWorld(s.i,c.p),nw=this.dirWorld(s.i,n);this.spray(V.add(w,nw,.5),nw,(50+R*16)*s.a.wq|0,60,680,.55,.16);this.gelbits(w,nw,3+R|0,240);this.wound(s.i,V.add(c.p,n,.1),n,(50+R*9)*s.a.wq,4);s.w0=this.wounds[this.wounds.length-1];this.relabel=true}
+     if(s.exit&&!s.out&&k>=s.last){s.out=1;const w=this.toWorld(s.i,s.exit),d=this.dirWorld(s.i,c.d);this.spray(w,d,(150+R*46)*s.a.wq|0,140,1500,.36,.24);this.gelbits(w,d,8+R*3|0,700);this.wound(s.i,s.exit,c.d,(90+R*16+(s.ves||0))*s.a.wq,5+(s.ves||0)*.05)}}
+   if(s.k>=s.P.length-1){const z=s.P[s.P.length-1];this.relabel=true;if(s.heart)this.heartHit(0,s.P[s.last].p,s.i,[{p:V.add(s.ent,this.grad(s.ent),.2),n:this.grad(s.ent)},s.exit&&{p:s.exit,n:s.P[s.last].d}].map(o=>o));if(s.w0&&s.ves){s.w0.q+=s.ves*.6*s.a.wq;s.w0.tau+=s.ves*.05}if(!s.exit){this.metal.push({i:s.i,p:z.p,d:z.d,r:s.a.r*(s.a.ex>1.3?1.35:1),hl:s.a.hl*.6,m:s.a.metal});if(this.metal.length>6)this.metal.shift()}this.shots.splice(q,1)}}}
  gelbits(p,d,n,v){for(let i=0;i<n;i++)this.spawn(p,V.mul(jit(d,.45),rnd(v*.2,v)),rnd(.06,.34)*rnd(.5,1.2),1)}
  // --- blade, knife, ball, charge, torch -----------------------------------------
  slash(n,c,dir,axis,s0,s1){this.blade={kind:'cut',n,c,dir,axis,s0,s1,s:s0,p:s0,v:(s1-s0)/.034,L:46};this.cutDir=dir;this.ev.push(['swing'])}
@@ -232,10 +247,10 @@ export class Sim{
  stab(hit,rd,up){this.blade={kind:'stab',hit,dir:rd,n:V.norm(V.cross(rd,up)),up,s:-14,p:0,max:13,v:900,hold:.16,L:13}}
  stepBlade(dt){const B=this.blade;if(!B)return;if(B.kind=='cut'){B.s+=B.v*dt;const to=Math.min(B.s,B.s1);let any=0;
    for(let i=0;i<this.pieces.length;i++){const P=this.pieces[i],n=this.dirLocal(i,B.n),d=this.dirLocal(i,B.dir),o=this.toLocal(i,[0,0,0]),c=B.c-V.dot(B.n,this.toWorld(i,[0,0,0]))+0,s=V.dot(B.dir,this.toWorld(i,[0,0,0]));any+=this.plane(i,n,c,d,B.p-s,to-s)}
-   if(any){B.hit=(B.hit||0)+any;if(!B.snd){B.snd=1;this.ev.push(['slice'])}}B.p=to;if(B.s>B.s1+30){this.blade=null}if(B.p>=B.s1&&!B.done){B.done=1;this.jets();if(B.hit)this.relabel=true}}
+   if(any){B.hit=(B.hit||0)+any;if(!B.snd){B.snd=1;this.ev.push(['slice'])}}B.p=to;if(B.s>B.s1+30){this.blade=null}if(B.p>=B.s1&&!B.done){B.done=1;this.jets();if(this.alive!==0){let a=0,b=0;for(const q of this.vs.heart){const p=this.pos(q),s=V.dot(B.dir,p);if(s<B.s0||s>B.s1)continue;V.dot(B.n,p)>B.c?a++:b++}if(a>8&&b>8)this.heartHit(.7,this.hc,0,[])}if(B.hit)this.relabel=true}}
   else{if(B.hold>0){B.s=Math.min(B.max,B.s+B.v*dt);if(B.s>0){const h=B.hit,a=V.add(h.p,h.d,B.p),b=V.add(h.p,h.d,B.s);if(B.s>B.p+.2){const u=this.dirLocal(h.i,B.up),w=this.dirLocal(h.i,B.n);const lo=[0,1,2].map(i=>Math.min(a[i],b[i])-2),hi=[0,1,2].map(i=>Math.max(a[i],b[i])+2);
       this.box(lo,hi,(i,x,y,z)=>{if(this.L[i]!=h.i)return;const q=[x-h.p[0],y-h.p[1],z-h.p[2]],l=V.dot(q,h.d);if(l<-1||l>B.s)return;const f=Math.abs(V.dot(q,u)),t=Math.abs(V.dot(q,w)),wd=1.35*Math.min(1,(B.max+.3-l)/3.5),c=Math.min(.16*(1-.5*f/1.35)-t,wd-f);if(c>-.5){if(c>this.G[i])this.G[i]=c;const e=enc(c);for(let j=0;j<3;j++)if(e>this.A[i*4+j])this.A[i*4+j]=e}});
-      if(!B.snd){B.snd=1;this.ev.push(['stab']);const nn=this.grad(h.p);this.wound(h.i,V.add(h.p,nn,.15),nn,120,3.4);this.kick(h.p,h.i,(d,l)=>V.mul(h.d,120*Math.exp(-l/5)),12)}if(!this.dry)for(let l=B.p;l<B.s;l+=.9)this.stain(V.add(h.p,h.d,l),.95,0,.62,.7);B.p=B.s}}if(B.s>=B.max)B.hold-=dt}
+      if(!B.snd){B.snd=1;this.ev.push(['stab']);const nn=this.grad(h.p);this.wound(h.i,V.add(h.p,nn,.15),nn,120,3.4);this.kick(h.p,h.i,(d,l)=>V.mul(h.d,120*Math.exp(-l/5)),12)}if(this.alive!==0&&!B.heart&&this.nearHeart(V.add(h.p,h.d,B.s),1.1)){B.heart=1;this.vit.hk='knife';const n=this.grad(h.p);this.heartHit(.16,V.add(h.p,h.d,B.s),h.i,[{p:V.add(h.p,n,.2),n}])}if(!this.dry)for(let l=B.p;l<B.s;l+=.9)this.stain(V.add(h.p,h.d,l),.95,0,.62,.7);B.p=B.s}}if(B.s>=B.max)B.hold-=dt}
    else{B.s-=B.v*.22*dt;if(B.s<2&&!B.w){B.w=1;this.relabel=true;const w=B.hit.w;this.spray(w,V.mul(B.dir,-1),60,40,260,.45,.2)}if(B.s<-26)this.blade=null}}}
  plane(i,n,c,d,s0,s1){const a=Math.abs(n[0])>Math.abs(n[1])?(Math.abs(n[0])>Math.abs(n[2])?0:2):(Math.abs(n[1])>Math.abs(n[2])?1:2),b=(a+1)%3,e=(a+2)%3,D=[NX,NY,NZ],S=[1,NX,XY],P=this.pieces[i];let cnt=0;const lo=[1e3,1e3,1e3],hi=[0,0,0],w=Math.ceil(.75/Math.abs(n[a])/H),x=[0,0,0];
   const B0=Math.max(0,Math.floor((P.lo[b]-VO[b])/H)-2),B1=Math.min(D[b],Math.ceil((P.hi[b]-VO[b])/H)+2),E0=Math.max(0,Math.floor((P.lo[e]-VO[e])/H)-2),E1=Math.min(D[e],Math.ceil((P.hi[e]-VO[e])/H)+2),{G,A,L}=this;
@@ -249,7 +264,7 @@ export class Sim{
  stepBall(dt){const b=this.ball;if(!b)return;b.t+=dt;b.v[1]-=981*dt;b.x=V.add(b.x,b.v,dt);let on=false;
   for(let i=0;i<this.pieces.length;i++){const p=this.toLocal(i,b.x),g=this.sG(p)-b.r;if(g>=0||g<-9)continue;const k=this.ix(V.add(p,this.grad(p,1),-b.r));if(k>=0&&this.L[k]!=i)continue;on=true;const n=this.dirWorld(i,this.grad(p,1.2)),vn=V.dot(b.v,n),F=(-g)*9.5e6*(1-.0*g)-vn*(vn<0?2400*50:2400*10),a=Math.max(0,F)/b.m;const w=V.add(p,this.grad(p,1.2),-b.r*.6);
    b.v=V.add(b.v,n,Math.min(a*dt,Math.abs(vn)*.5+60));b.pk=Math.max(b.pk,-g);const L=this.dirLocal(i,V.mul(n,-1));if(i)this.pieces[i].v=V.add(this.pieces[i].v,n,-a*dt*b.m/this.pieces[i].m);this.kick(w,i,(d,l)=>V.mul(L,a*dt*.55*Math.exp(-l*l/50)),12);
-   if(!b.hitd&&-g>1.1){b.hitd=1;if(this.alive!==0)this.shake(w,11,2.4);this.ev.push(['thud',1]);this.shatter(w,4.6);this.relabel=true;if(!this.dry)this.stain(V.add(w,L,.5),2.6,0,.42,.9);this.stain(V.add(w,L,.4),3.2,1,.45,.8)}
+   if(!b.hitd&&-g>1.1){b.hitd=1;if(this.alive!==0){this.shake(w,11,2.4);if(!i&&V.len(V.sub(w,this.hc))<15){this.vit.stun=6;this.vit.flinch=1}}this.ev.push(['thud',1]);this.shatter(w,4.6);this.relabel=true;if(!this.dry)this.stain(V.add(w,L,.5),2.6,0,.42,.9);this.stain(V.add(w,L,.4),3.2,1,.45,.8)}
    b.cav={i,a:V.add(p,this.dirLocal(i,V.norm(b.v)),0),r:b.r}}
   if(!on)b.cav=null;if(b.x[1]<b.r){b.x[1]=b.r;if(b.v[1]<-80)this.ev.push(['clank',Math.min(1,-b.v[1]/600)]);b.v[1]=Math.abs(b.v[1])*.32;b.v[0]*=.94;b.v[2]*=.94;b.v=V.mul(b.v,1-2*dt)}if(b.x[1]<3.2+b.r&&b.x[1]>3&&Math.abs(b.x[0])<18&&Math.abs(b.x[2])<12&&b.v[1]<0){b.v[1]*=-.35;b.x[1]=3.2+b.r}if(b.t>9||V.len(b.x)>300)this.ball=null}
  blast(hit){const n=this.grad(hit.p),p=V.add(hit.p,n,.3);this.bl={i:hit.i,p,n,w:hit.w,t0:this.t+.0004,k:0};const R=new Float32Array(64),r=8.4;for(let k=0;k<64;k++){const z=k/63*2-1;R[k]=r*Math.sqrt(Math.max(0,1-z*z))}
@@ -257,12 +272,12 @@ export class Sim{
  stepBlast(){const B=this.bl;if(!B)return;const e=this.t-B.t0;if(e<0)return;if(!B.k){B.k=1;this.flash=1;this.flashP=V.add(B.w,this.dirWorld(B.i,B.n),2);const nw=this.dirWorld(B.i,B.n);
     for(let i=0;i<46;i++)this.spawn(V.add(B.w,jit(nw,.8),rnd(1.5)),V.mul(jit(nw,.8),rnd(200,2300)),rnd(.9,2.6),3.3,rnd(.006,.03));for(let i=0;i<34;i++)this.spawn(V.add(B.w,nw,rnd(3)),V.mul(jit(nw,.9),rnd(60,520)),rnd(1.2,2.8),5,rnd(.25,.9));
     this.kick(B.p,B.i,(d,l)=>V.mul(V.norm(V.sub(d,B.n)),520*Math.exp(-l/8)),24);for(let i=1;i<this.pieces.length;i++){const P=this.pieces[i],d=V.sub(P.x,B.w),l=V.len(d);P.v=V.add(P.v,V.norm(d),42000/(l*l+60)*4e3/Math.max(P.m,900)/3);P.w=V.add(P.w,[gauss(),gauss(),gauss()],7)}}
-  if(B.k==1&&e>.0022){B.k=2;if(this.alive!==0)this.shake(B.p,30,1.7);const R=5.4,p=B.p;this.box(V.add(p,[-R*1.6,-R*1.6,-R*1.6]),V.add(p,[R*1.6,R*1.6,R*1.6]),(i,x,y,z)=>{if(this.L[i]!=B.i)return;const l=Math.hypot(x-p[0],y-p[1],z-p[2]);if(l>R*1.6||this.G[i]>1.2)return;const c=l>R*1.27+1.2?-9:R*(.55+.72*noise(x*.33+3,y*.33,z*.33))+(noise(x*1.3,y*1.3,z*1.3)-.5)*1.5+(noise(x*3.1,y*3.1,z*3.1)-.5)*.4-l,j=i*4;if(c>this.G[i])this.G[i]=c;const o=enc(c);if(o>this.A[j+1])this.A[j+1]=o;if(o>this.A[j+2])this.A[j+2]=o;const bc=c<-3?0:enc(c-1.5+(noise(x*.9,y*.9,z*.9)-.5)*2.4);if(bc>this.A[j])this.A[j]=bc;if(this.A[j]<150)this.frac(i,x,y,z,clamp(l/(R*1.55),0,1))});
+  if(B.k==1&&e>.0022){B.k=2;if(this.alive!==0){this.shake(B.p,30,1.7);if(!B.i&&this.nearHeart(B.p,8))this.heartHit(.8,this.hc,0,[{p:V.add(B.p,B.n,-2),n:B.n}])}const R=5.4,p=B.p;this.box(V.add(p,[-R*1.6,-R*1.6,-R*1.6]),V.add(p,[R*1.6,R*1.6,R*1.6]),(i,x,y,z)=>{if(this.L[i]!=B.i)return;const l=Math.hypot(x-p[0],y-p[1],z-p[2]);if(l>R*1.6||this.G[i]>1.2)return;const c=l>R*1.27+1.2?-9:R*(.55+.72*noise(x*.33+3,y*.33,z*.33))+(noise(x*1.3,y*1.3,z*1.3)-.5)*1.5+(noise(x*3.1,y*3.1,z*3.1)-.5)*.4-l,j=i*4;if(c>this.G[i])this.G[i]=c;const o=enc(c);if(o>this.A[j+1])this.A[j+1]=o;if(o>this.A[j+2])this.A[j+2]=o;const bc=c<-3?0:enc(c-1.5+(noise(x*.9,y*.9,z*.9)-.5)*2.4);if(bc>this.A[j])this.A[j]=bc;if(this.A[j]<150)this.frac(i,x,y,z,clamp(l/(R*1.55),0,1))});
    this.stain(p,R*1.9,1,1,.5);if(!this.dry)this.stain(p,R*1.45,0,.85,.8);this.stain(p,R*1.15,3,.55,.9);const nw=this.dirWorld(B.i,B.n);this.spray(B.w,nw,620,80,1300,.75,.3);this.gelbits(B.w,nw,110,900);for(let i=0;i<46;i++)this.spawn(B.w,V.mul(jit(nw,.7),rnd(100,900)),rnd(.06,.36),2);this.wound(B.i,V.add(p,B.n,-3),B.n,130,2.5);this.relabel=true;this.bl=null}}
  stepTorch(dt){const T=this.torch;if(!T||!T.hit)return;T.acc=(T.acc||0)+dt;let n=0;while(T.acc>.02&&n++<3){T.acc-=.02;const h=T.hit,nw=this.dirWorld(h.i,this.grad(h.p));for(let i=0;i<3;i++)this.spawn(V.add(h.w,T.dir,-rnd(1,7)),V.add(V.mul(jit(T.dir,.10),rnd(160,330)),[0,rnd(40),0]),rnd(.5,1.5),3+rnd(.15,.5),rnd(.06,.18));if(rnd()<.18)this.spawn(V.add(h.w,nw,1),[gauss()*8,rnd(30,60),gauss()*8],rnd(.7,1.4),5,rnd(.5,1.2));
     if(rnd()<.6){const r=1.5;const c=V.add(h.p,h.d,rnd(-.2,.1));this.box(V.add(c,[-2,-2,-2]),V.add(c,[2,2,2]),(i,x,y,z)=>{const l=Math.hypot(x-c[0],y-c[1],z-c[2]),e=r*(.6+.8*noise(x*1.1,y*1.1,z*1.1))-l;if(this.L[i]==h.i&&e>-.7&&this.G[i]<e+.4){this.G[i]=Math.max(this.G[i],Math.min(e,this.G[i]+.24));const o=enc(Math.min(e,this.G[i])),j=i*4;if(o>this.A[j+1])this.A[j+1]=o;if(o>this.A[j+2])this.A[j+2]=o}});this.stain(c,1.9,3,.62,.6);this.relabelSoon=this.t+.6;if(rnd()<.4)this.spawn(V.add(h.w,nw,.4),[gauss()*10,-5,gauss()*10],rnd(.1,.24),1)}}}
  // --- main step ----------------------------------------------------------------------
- step(dt){if(dt<=0)return;const cap=.0009;let n=Math.ceil(dt/cap);if(n>16){n=16;dt=n*cap}const h=dt/n;
+ step(dt){if(dt<=0)return;const cap=.0009;let n=Math.ceil(dt/cap);if(n>16){n=16;dt=n*cap}const h=dt/n;this.bud=0;
   for(let i=0;i<n;i++){this.t+=h;if(this.shots.length)this.stepShots();if(this.bl)this.stepBlast();if(this.blade)this.stepBlade(h);if(this.ball)this.stepBall(h);this.soft(h);if(this.pieces.length>1&&i%2==0)this.rigid(h*2>dt?h:h*2)}
   if(this.alive!==0)this.vitals(dt);if(this.torch)this.stepTorch(dt);if(this.relabelSoon&&this.t>this.relabelSoon){this.relabelSoon=0;this.relabel=true}this.fluid(dt);if(!this.dry)this.spread();this.flash*=Math.exp(-dt/.006);if(this.flash<.002)this.flash=0;
   for(let i=this.cav.length-1;i>=0;i--)if(this.t-this.cav[i].t0>this.cav[i].T*9)this.cav.splice(i,1);
