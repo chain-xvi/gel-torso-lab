@@ -69,7 +69,7 @@ function wish(){if(!opt.auto)return opt.speed;let s=1;const near=(v)=>{s=Math.mi
  if(S.t-evT<.35)near(.16);return Math.min(s,opt.speed)}
 function clock(){const e=$('clock');if(paused){e.hidden=false;e.textContent='Paused';return}if(ts>.93){e.hidden=true;return}e.hidden=false;const n=1/ts;e.textContent=`1/${(n<10?n.toFixed(1):n<100?Math.round(n):Math.round(n/10)*10).toLocaleString('en')} speed`+(S.cavNow>.4&&n>40?`, cavity ${(S.cavNow*2).toFixed(1)} cm`:'')}
 let lastT=0,slowN=0,avg=16,wasBusy=true,dirtyView=true;
-function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-lastT)/1000,.05);const raw=now-lastT;lastT=now;if(document.hidden||manual)return;advance(dt);const busy=S.busy();
+function tick(now){requestAnimationFrame(tick);const dt=Math.min((now-lastT)/1000,ts>.9?.25:.05);const raw=now-lastT;lastT=now;if(document.hidden||manual)return;advance(dt);const busy=S.busy();
  if(busy||dirtyView)acc=0;
  if(opt.q=='auto'){if((busy||dirtyView)&&wasBusy&&raw<250){avg+=(Math.min(raw,160)-avg)*.10;slowN++;
    if(avg>38&&scale>.3){cap=scale*.9;capT=now;scale=Math.max(.3,scale*.75);avg=18;slowN=0}
