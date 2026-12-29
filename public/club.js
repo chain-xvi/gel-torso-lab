@@ -12,6 +12,7 @@ const E=5.6,curve=u=>-(u/E)*(u/E)*1.1,START=-95;
 function site(p){const[x,y,z]=p,ax=Math.abs(x);
  if(y>49.5){if(z>4&&y<57.5)return y>54.3?['Cheekbone',2300]:['Upper jaw',1800];return ax>5.8&&y<60?['Temple',3300]:['Skull',5000]}
  if(y>42)return z>2.4?['Jaw',2700]:['Neck',3700];
+ if(y>36.5&&ax<3.2&&z<2.5)return['Neck',3700];
  if(ax>15.5)return y>34?['Shoulder',3500]:['Upper arm',4700];
  if(y>33.5&&z>1)return['Collarbone',1300];
  if(ax<2.8)return z>0?['Breastbone',3300]:['Spine',6300];
@@ -51,10 +52,13 @@ export const club={
  dent(i,p,d,R,D,tb,ax,len){const deep=tb+1+D*3.2,c=V.add(p,d,deep/2-1),r=R+(len||0),lo=[],hi=[],N=[NX,NY,NZ];for(let a=0;a<3;a++){const e=Math.abs(d[a])*(deep/2+1.5)+r*Math.sqrt(Math.max(0,1-d[a]*d[a]))+.3;lo.push(clamp(Math.floor((c[a]-e-VO[a])/H),1,N[a]-3));hi.push(clamp(Math.ceil((c[a]+e-VO[a])/H),2,N[a]-2))}
   const m=[0,1,2].map(a=>hi[a]-lo[a]),P=[0,1,2].map(a=>Math.max(0,lo[a]-Math.ceil(D/H*1.3)-2)),Q=[0,1,2].map(a=>Math.min(N[a],hi[a]+Math.ceil(D/H*1.3)+2)),w=[0,1,2].map(a=>Q[a]-P[a]),g=new Float32Array(w[0]*w[1]*w[2]),b=new Uint8Array(g.length*3),{G,A,L}=this;
   for(let z=0,k=0;z<w[2];z++)for(let y=0;y<w[1];y++)for(let x=0,j=P[0]+NX*(P[1]+y+NY*(P[2]+z));x<w[0];x++,j++,k++){g[k]=G[j];b[k*3]=A[j*4];b[k*3+1]=A[j*4+1];b[k*3+2]=A[j*4+2]}
-  const wx=w[0],wxy=w[0]*w[1];for(let z=lo[2];z<hi[2];z++)for(let y=lo[1];y<hi[1];y++)for(let x=lo[0];x<hi[0];x++){const j=x+NX*(y+NY*z);if(L[j]!=i)continue;const X=VO[0]+(x+.5)*H,Y=VO[1]+(y+.5)*H,Z=VO[2]+(z+.5)*H,q=[X-p[0],Y-p[1],Z-p[2]],l=V.dot(q,d);if(l>deep||l<-3)continue;let e=V.add(q,d,-l);if(len){const u=clamp(V.dot(e,ax),-len,len);e=V.add(e,ax,-u)}const f=V.len(e)/R;if(f>=1)continue;
-   const s=D*(1-f*f)**1.6*(l<tb+1?1:1-(l-tb-1)/(D*3.2))*(1+.5*(noise(X*.7,Y*.7,Z*.7)-.5));if(s<.02)continue;
-   const u=clamp(x-d[0]*s/H-P[0],0,w[0]-1.01),v=clamp(y-d[1]*s/H-P[1],0,w[1]-1.01),t=clamp(z-d[2]*s/H-P[2],0,w[2]-1.01),a0=u|0,b0=v|0,c0=t|0,fu=u-a0,fv=v-b0,ft=t-c0,k=a0+wx*b0+wxy*c0,W=[(1-fu)*(1-fv)*(1-ft),fu*(1-fv)*(1-ft),(1-fu)*fv*(1-ft),fu*fv*(1-ft),(1-fu)*(1-fv)*ft,fu*(1-fv)*ft,(1-fu)*fv*ft,fu*fv*ft],K=[k,k+1,k+wx,k+wx+1,k+wxy,k+wxy+1,k+wxy+wx,k+wxy+wx+1];
-   let o=0,o0=0,o1=0,o2=0;for(let n=0;n<8;n++){o+=g[K[n]]*W[n];o0+=b[K[n]*3]*W[n];o1+=b[K[n]*3+1]*W[n];o2+=b[K[n]*3+2]*W[n]}G[j]=Math.max(G[j]>0?G[j]:-9,o);A[j*4]=o0;A[j*4+1]=o1;A[j*4+2]=o2}
+  const wx=w[0],wxy=w[0]*w[1],[dx,dy,dz]=d,ux=len?ax[0]:0,uy=len?ax[1]:0,uz=len?ax[2]:0,R2=R*R;
+  for(let z=lo[2];z<hi[2];z++)for(let y=lo[1];y<hi[1];y++){const Y=VO[1]+(y+.5)*H,Z=VO[2]+(z+.5)*H,qy=Y-p[1],qz=Z-p[2];for(let x=lo[0],j=x+NX*(y+NY*z);x<hi[0];x++,j++){const X=VO[0]+(x+.5)*H,qx=X-p[0],l=qx*dx+qy*dy+qz*dz;if(l>deep||l<-3)continue;let ex=qx-dx*l,ey=qy-dy*l,ez=qz-dz*l;
+   if(len){const u=clamp(ex*ux+ey*uy+ez*uz,-len,len);ex-=ux*u;ey-=uy*u;ez-=uz*u}const f=(ex*ex+ey*ey+ez*ez)/R2;if(f>=1||L[j]!=i)continue;
+   const s=D*Math.pow(1-f,1.6)*(l<tb+1?1:1-(l-tb-1)/(D*3.2))*(1+.5*(noise(X*.7,Y*.7,Z*.7)-.5));if(s<.02)continue;
+   const u=clamp(x-dx*s/H-P[0],0,w[0]-1.01),v=clamp(y-dy*s/H-P[1],0,w[1]-1.01),t=clamp(z-dz*s/H-P[2],0,w[2]-1.01),a0=u|0,b0=v|0,c0=t|0,fu=u-a0,fv=v-b0,ft=t-c0,k=a0+wx*b0+wxy*c0;
+   let o=0,o0=0,o1=0,o2=0;for(let n=0;n<8;n++){const W=(n&1?fu:1-fu)*(n&2?fv:1-fv)*(n&4?ft:1-ft),m=k+(n&1)+(n&2?wx:0)+(n&4?wxy:0),m3=m*3;o+=g[m]*W;o0+=b[m3]*W;o1+=b[m3+1]*W;o2+=b[m3+2]*W}
+   G[j]=Math.max(G[j]>0?G[j]:-9,o);A[j*4]=o0;A[j*4+1]=o1;A[j*4+2]=o2}}
   this.touch('G',lo,hi);this.touch('A',lo,hi)},
  // skin caught between a hard face and bone splits
  rip(i,p,d,ax,len,dep,w){const n=V.cross(ax,d),r=len/2+1;this.box(V.add(p,[-r,-r,-r]),V.add(p,[r,r,r]),(j,x,y,z)=>{if(this.L[j]!=i)return;const q=[x-p[0],y-p[1],z-p[2]],u=V.dot(q,ax),l=V.dot(q,d);if(l<-1.4||l>dep)return;const k=1-(2*u/len)**2;if(k<=0)return;const t=Math.abs(V.dot(q,n)+(noise(u*1.1+p[0],p[1],3)-.5)*.9+(noise(u*3.1,p[0],p[1])-.5)*.3),c=w*k*(1-.6*Math.max(0,l)/dep)-t;if(c<-.4)return;if(c>this.G[j])this.G[j]=c;const e=enc(c);if(e>this.A[j*4+1])this.A[j*4+1]=e;if(e>this.A[j*4+2])this.A[j*4+2]=e})},
@@ -62,7 +66,7 @@ export const club={
   if(C.hard){const F=C.F*(g=='helmet'?.16:.07);if(C.bp&&F>C.lim)broke=C.Eb=E0*.12;this.hole({p:f.p,d,r:-(C.k=='bat'?.7:1),k:g,i,blood:0,t:this.t})}else if(g&&C.k=='axe')this.hole({p:f.p,d,r:.45,k:g,i,blood:.2,t:this.t});
   if(!i){this.shove(s,C.dw,C.J*1.15);this.wince(s,.4+.6*through)}if(on&&!i){this.hurt(.35+.6*through);v.flinch=1}this.relabel=true;
   C.dn=0;if(!C.cut){const eb=broke?C.Eb||0:0,R=c.r+(c.half?1.2:.5),bare=C.tb<1.7;
-   if(broke){const D=clamp((C.k=='bat'?.35:.5)+eb*(C.k=='hammer'?.016:.0036),.3,C.k=='bat'?1.5:2)*(g?.4:1);C.dn=D;this.shatter(C.bp,clamp(1.9+Math.sqrt(eb)*(c.half?.30:.20),2,7));this.dent(i,s,d,R*(C.k=='hammer'?1.35:1.6),D,C.tb,C.hl,c.half&&C.k=='bat'?3.2:0);this.stain(C.bp,R+1.4,0,.62,.8)}
+   if(broke){const D=clamp((C.k=='bat'?.35:.5)+eb*(C.k=='hammer'?.016:.0036),.3,C.k=='bat'?1.5:2)*(g?.4:1);C.dn=D;this.shatter(C.bp,clamp(1.9+Math.sqrt(eb)*(c.half?.20:.20),2,5));this.dent(i,s,d,R*(C.k=='hammer'?1.35:1.6),D,C.tb,C.hl,c.half&&C.k=='bat'?3.2:0);this.stain(C.bp,R+1.4,0,.62,.8)}
    if(!g&&bare&&C.F>1500){const len=C.k=='bat'?rnd(3.4,5.4):C.k=='sledge'?rnd(4,5.4):rnd(2,3),ax=V.norm(V.add(C.hl,V.cross(C.hl,d),rnd(-.7,.7)));this.rip(i,s,d,ax,len,C.tb+C.dn+.5,C.k=='hammer'?.22:.26);if(C.k=='sledge')this.rip(i,s,d,V.norm(V.cross(ax,d)),len*.7,C.tb+C.dn,.2);if(!this.dry){const b=head?1.6:.8;this.wound(i,V.add(s,back,.2),back,b*(1+len*.25),260);this.leak(b*.8,260);this.spray(w,V.mul(C.dw,-1),16,60,360,.9,.12);C.blood=.6}}
    if(!this.dry)this.stain(V.add(s,d,.5),R+.9,0,.36*through,.7);this.stain(V.add(s,d,.4),R+.4,1,.35*through,.8);
    if(on&&!i){if(head){this.shake(V.add(s,d,1),15,Math.min(1.7,(E0/120+(broke?.35:0))*through*1.25));if(broke&&s[1]>52&&['Skull','Temple'].includes(C.site[0]))v.hb+=Math.min(.12,eb*c.hb)}
@@ -70,9 +74,9 @@ export const club={
      if(!C.bp&&E1>150&&s[1]<24){const o=V.add(s,d,3.5);this.leak(clamp(E1/90,1,4),1400);this.stain(o,3.2,0,.6,.8)}if(V.len(V.sub(s,this.hc))<9&&E1>35&&rnd()<.3)v.stun=Math.max(v.stun,6)}}}
   else{ // a cut, and everything the edge went through
    let r=0,art=0,hb=null;for(let u=-5;u<=5;u+=.9)for(let l=.6;l<C.x;l+=.8){const p=this.edgeAt(C,u,l),q=this.vessel(p,.3);r=Math.max(r,q);if(this.dry)continue;if(rnd()<.35)this.stain(p,1.2,0,.6,.8);if(on&&!i){if(this.lungAt(p)){v.hole??=[0,0];v.hole[p[0]>0?1:0]=1}const y=this.cordAt(p,.6);if(y)v.cord=Math.max(v.cord||0,y);if(!hb&&this.nearHeart(p,.5))hb=p}}
-   for(const u of[-3.6,-1.2,1.2,3.6])for(let l=0;l<C.x;l+=.2){const p=this.edgeAt(C,u,l),q=this.ix(p);if(q>=0&&this.A0[q*4]<120){this.shatter(p,1.5);C.hitb=C.hitb||site(p);break}}
+   for(const u of[-3.6,-1.2,1.2,3.6])for(let l=0;l<C.x;l+=.2){const p=this.edgeAt(C,u,l),q=this.ix(p);if(q>=0&&this.A0[q*4]<120){this.shatter(p,1.5);(C.hitb=C.hitb||new Set()).add(site(p)[0]);break}}
    C.r=r;if(on&&!i){if(hb){v.hk='axe';this.heartHit(.3,hb,i,[{p:V.add(s,back,.2),n:back}])}if(head)this.shake(V.add(s,d,1),15,.9)}if(C.hitb){this.ev.push(['bone',.9]);broke=1}C.blood=this.dry?0:.9;this.leak(this.dry?0:4,400);this.leak(this.dry?0:Sim_hole(r),r>.3?1500:300)}
-  const what=C.cut?C.hitb&&C.hitb[0]:broke&&C.site[0];
+  const what=C.cut?C.hitb&&[...C.hitb].sort((a,b)=>(b=='Neck'||b=='Skull')-(a=='Neck'||a=='Skull')).slice(0,2).join(', '):broke&&C.site[0];
   this.last={name:c.name,club:[['Speed',c.v+' m/s'],['Energy',Math.round(E0)+' J'],['Peak force',(C.F/1000).toFixed(1)+' kN'],...(C.hard?[['Stopped by',g=='plate'?'plate':'helmet']]:[[C.cut?'Cut':'Pushed in',C.pk.toFixed(1)+' cm']]),['Broke',what||'nothing']]}},
  // pulling the axe out lets it bleed
  drawn(C){if(this.dry)return;const i=C.f.i,b=V.mul(C.dl,-1),w=this.toWorld(i,C.s1),r=C.r||0;for(const u of[-3,0,3]){const p=this.edgeAt(C,u,.1);if(this.sG(V.add(p,C.dl,1.2))>.4)continue;const k=u?0:Sim_hole(r)*.5;this.wound(i,V.add(p,b,.15),b,Math.min(38,3+k),r>.3?1500:320,!u&&r>.3)}this.spray(w,V.mul(C.dw,-1),50,40,320,.6,.2);this.relabel=true}
