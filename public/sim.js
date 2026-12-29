@@ -47,6 +47,7 @@ export class Sim{
   this.vs={brain:[],heart:[],lung:[]};{const all={brain:[],heart:[],lung:[]};for(let z=0,i=0;z<SZ;z++)for(let y=0;y<SY;y++)for(let x=0;x<SX;x++,i++){const j=Math.min(x*2,NX-1)+NX*(Math.min(y*2,NY-1)+NY*Math.min(z*2,NZ-1)),l=lab[i]&15;if(A[j*4+1]<120&&(l==4||l==5))(l==4?all.brain:all.heart).push(j);else if(dec(lu[i])<-.3)all.lung.push(j)}
    for(const k in all){const n=Math.min(260,all[k].length);for(let i=0;i<n;i++)this.vs[k].push(all[k][Math.floor((i+.5)/n*all[k].length)])}}
   {const c=[0,0,0];for(const q of this.vs.heart){const p=this.pos(q);for(let a=0;a<3;a++)c[a]+=p[a]/this.vs.heart.length}this.hc=c}
+  this.findCord();
   // light blur removes 8-bit steps from the gel surface so reflections stay clean
   {const T=new Float32Array(N3);for(const[st,src,dst]of[[1,G,T],[NX,T,G]])for(let i=0;i<N3;i++)dst[i]=i>=st&&i<N3-st?src[i]*.5+(src[i-st]+src[i+st])*.25:src[i];
    for(let i=0;i<N3;i++)T[i]=i>=XY&&i<N3-XY?G[i]*.5+(G[i-XY]+G[i+XY])*.25:G[i];G.set(T)}
@@ -64,7 +65,7 @@ export class Sim{
   this.pieces=[{lo:[VO[0]+.8,VO[1]+1.4,VO[2]+1.6],hi:[VO[0]+VS[0]-.8,VO[1]+VS[1]-.8,VO[2]+VS[2]-1.8]}];
   this.cav=[];this.shots=[];this.metal=[];this.blade=null;this.ball=null;this.wounds=[];this.riv=[];this.blobs=[];this.flash=0;this.flashP=[0,30,0];this.torch=null;this.grab=null;this.relabel=false;this.job=null;this.fluidLost=0;
   this.pn=0;this.pm=this.pm||12000;this.pp=this.pp||new Float32Array(this.pm*4);this.pv=this.pv||new Float32Array(this.pm*4);this.age=this.age||new Float32Array(this.pm);
-  this.vol=5000;this.leaks=[];this.flow=0;this.lost=0;this.pool=0;this.vcut=[];this.vit={P:93,hr:72,ph:0,br:0,con:1,trauma:0,anoxia:0,brain:0,heart:0,lung:0,severed:false,dead:false,cause:'',flinch:0,droop:0,sway:0,hb:0,hh:0,stun:0,rh:'sinus',bleed:0,hp:null};this.clearFloor=true;this.lattice();if(this.ug)this.u.set(this.ug);else this.settle();this.last=null}
+  this.vol=5000;this.leaks=[];this.flow=0;this.lost=0;this.pool=0;this.vcut=[];this.vit={P:93,hr:72,ph:0,br:0,con:1,trauma:0,anoxia:0,brain:0,heart:0,lung:0,severed:false,dead:false,cord:0,o2:1,air:0,rate:15,col:[0,0],hole:[0,0],cause:'',flinch:0,droop:0,sway:0,hb:0,hh:0,stun:0,rh:'sinus',bleed:0,hp:null};this.clearFloor=true;this.lattice();if(this.ug)this.u.set(this.ug);else this.settle();this.last=null}
  touch(k,lo,hi){if(k=='G'&&this.lk){const d=this.nd;this.nd=d?[d[0].map((v,i)=>Math.min(v,lo[i])),d[1].map((v,i)=>Math.max(v,hi[i]))]:[[...lo],[...hi]]}
   const m=k=='S'?[SX,SY,SZ]:[NX,NY,NZ],d=this.dirty[k];lo=lo.map((v,i)=>clamp(Math.floor(v),0,m[i]));hi=hi.map((v,i)=>clamp(Math.ceil(v),0,m[i]));if(hi.some((v,i)=>v<=lo[i]))return;
   this.dirty[k]=d?[d[0].map((v,i)=>Math.min(v,lo[i])),d[1].map((v,i)=>Math.max(v,hi[i]))]:[lo,hi]}
@@ -182,6 +183,13 @@ export class Sim{
  pos(q){return[VO[0]+(q%NX+.5)*H,VO[1]+((q/NX|0)%NY+.5)*H,VO[2]+((q/XY|0)+.5)*H]}
  // how much a blow at p (rest space) with reach r shakes the brain
  shake(p,r,k){let d=99;for(const q of this.vs.brain)d=Math.min(d,V.len(V.sub(this.pos(q),p)));if(d<r)this.vit.trauma=Math.min(1.6,this.vit.trauma+k*(1-d/r));this.vit.flinch=Math.min(1,this.vit.flinch+.5)}
+ // the spinal cord runs in the canal, the gap in the scan just behind the vertebral bodies
+ findCord(){const pts=[];for(let y=3;y<49;y+=.45){const v=[];for(let z=-10;z<2;z+=.225){let s=0;for(const x of[-.45,0,.45]){const i=this.ix([x,y,z]);s+=i<0?-1.2:(128-this.A0[i*4])*(1.2/127)}v.push(s/3)}
+   // the vertebral body is the front-most thick run of bone; the canal is the gap behind it
+   let k=v.length-1,at=-1;while(k>0){if(v[k]<=-.25){k--;continue}let e=k;while(k>0&&v[k]>-.25)k--;if(e-k>=5){at=k;break}}if(at<2)continue;let g=at,n=0;while(g>0&&v[g]<=-.25&&n<9){g--;n++}if(n>=2)pts.push([y,-10+.225*(at-Math.min(n,7)/2)])}
+  this.cord=[];for(let y=3;y<49;y+=.45){const w=pts.filter(p=>Math.abs(p[0]-y)<2.6).map(p=>p[1]).sort((a,b)=>a-b);if(w.length>2)this.cord.push([0,y,w[w.length>>1]])}}
+ cordAt(p,r){let y=0;for(const c of this.cord)if(V.len(V.sub(c,p))<r)y=Math.max(y,c[1]);return y}
+ lungAt(p){const q=this.ix(p);return q>=0&&this.S0[(((q%NX)>>1)+SX*(((q/NX|0)%NY>>1)+SY*((q/XY|0)>>1)))*4+2]>128}
  nearHeart(p,r){for(const q of this.vs.heart)if(V.len(V.sub(this.pos(q),p))<r)return true;return false}
  // the heart itself is hit: a = share of its pumping lost, p = where, out = wounds it now empties through
  heartHit(a,p,i,outs){const v=this.vit;if(this.alive===0||v.dead)return;v.hh+=a;v.hp=v.hp||[...p];v.flinch=1;this.leak(v.hk=='knife'?35:100,1500);if(this.dry)return;const f=(v.nh=(v.nh||0)+1)>1?.12:1;for(const o of outs||[]){if(!o)continue;const n=o.n;this.wound(i,o.p,n,(150+260*Math.min(1,a*2))*f,7);this.spray(this.toWorld(i,V.add(o.p,n,.4)),this.dirWorld(i,n),(90+150*Math.min(1,a*2))*f|0,120,620,.26,.3)}}
@@ -189,18 +197,24 @@ export class Sim{
  vitals(dt){const v=this.vit,ss=(a,b,x)=>{x=clamp((x-a)/(b-a),0,1);return x*x*(3-2*x)};
   for(const k of['brain','heart','lung']){let n=0;for(const q of this.vs[k])if(this.G[q]>-.02||(k!='lung'&&this.A[q*4+1]>=128))n++;v[k]=n/Math.max(1,this.vs[k].length)+(k=='brain'?v.hb:k=='heart'?v.hh:0)}
   const maj=a=>{const c=[0,0,0,0];for(const q of a)c[this.L[q]]++;return c.indexOf(Math.max(...c))};v.severed=maj(this.vs.brain)!=maj(this.vs.heart);
+  // a hole in the chest lets air in around the lung and it collapses, one side at a time
+  const F=this.fast?5:1,n=[0,0],m=[0,0];for(const q of this.vs.lung){const s=q%NX>NX/2?1:0;m[s]++;if(this.G[q]>-.02)n[s]++}v.hole??=[0,0];v.col??=[0,0];v.o2??=1;v.cord??=0;for(const s of[0,1]){if(n[s]>2)v.hole[s]=1;if(v.hole[s])v.col[s]+=(1-v.col[s])*(1-Math.exp(-dt*F/50))}
+  if(((v.ck=(v.ck||0)+1)&7)==0){const top=maj(this.vs.brain);for(const c of this.cord){let cut=0;for(const x of[-.3,.1]){const i=this.ix([x,c[1],c[2]]);if(i>=0&&(this.G[i]>0||this.L[i]!=top))cut++}if(cut>1)v.cord=Math.max(v.cord,c[1])}}
+  const air=Math.max(v.lung,.5*(Math.max(n[0]/m[0],v.col[0]*.85)+Math.max(n[1]/m[1],v.col[1]*.85))),apnea=v.cord>41.5||v.severed||v.brain>.10,ex=(1-ss(.45,.92,air))*(apnea?0:1);v.air=air;v.apnea=apnea;
+  v.o2+=(ex-v.o2)*(1-Math.exp(-dt*F/(ex<v.o2?95:12)));
+  const shock=v.cord>27?.62:1; // no nerve signal to the vessels below: they relax, pressure drops and the pulse stays slow
   const loss=1-this.vol/5000,vf=1-ss(.14,.56,loss),hf=(1-clamp(v.heart*3.6,0,1))*(v.stun>0?.45:1),off=v.still;if(v.severed&&!v.sv){v.sv=1;this.leak(70,1500);let n=0;for(const w of this.wounds)if(w.p[1]>20&&n++<3)w.b=Math.max(w.b||0,34*(this.gore||2.5)/2.5),w.k=1500}
-  if(v.dead&&!v.still){v.dt=(v.dt||0)+dt;if(!(v.severed||v.brain>.10)||v.heart>.03||v.dt>(this.fast?15:150)||loss>.52){v.still=true;this.ev.push(['flat'])}}
-  const goal=off?0:93*vf*hf;v.P+=(goal-v.P)*(1-Math.exp(-dt/(goal<v.P?(v.heart>.03?1.3:2.2):4)));
-  const hr=off||v.rh=='vf'?0:v.dead?Math.max(24,64-(v.dt||0)*(this.fast?2.4:.26)):v.rh=='vt'?188:v.con<.05?34+40*vf:72+74*ss(.06,.34,loss)+26*v.flinch-30*ss(.40,.56,loss);v.hr+=(hr-v.hr)*(1-Math.exp(-dt/(off||v.rh!='sinus'?.5:1.6)));if(off&&v.hr<3)v.hr=0;v.ph+=v.hr/60*dt;
+  if(v.dead&&!v.still){v.dt=(v.dt||0)+dt;if(!(v.severed||v.brain>.10)||v.heart>.03||v.dt>(this.fast?15:150)||loss>.52||v.o2<.08){v.still=true;this.ev.push(['flat'])}}
+  const goal=off?0:93*vf*hf*shock*ss(.04,.16,v.o2);v.P+=(goal-v.P)*(1-Math.exp(-dt/(goal<v.P?(v.heart>.03?1.3:2.2):4)));
+  const hr=off||v.rh=='vf'?0:v.dead?Math.max(24,64-(v.dt||0)*(this.fast?2.4:.26)):v.rh=='vt'?188:v.con<.05?34+40*vf:(shock<1?54:72)+(shock<1?20:74)*ss(.06,.34,loss)+(shock<1?0:26)*v.flinch+(shock<1?0:30)*ss(.15,.5,air)-30*ss(.40,.56,loss);v.hr+=(hr-v.hr)*(1-Math.exp(-dt/(off||v.rh!='sinus'?.5:1.6)));if(off&&v.hr<3)v.hr=0;v.ph+=v.hr/60*dt;
   v.trauma=Math.max(0,v.trauma-dt*.085);v.stun=Math.max(0,v.stun-dt);
   v.rh=v.still?'flat':v.heart>.22?'vf':v.heart>.03||v.stun>0?'vt':'sinus';
   if(v.hp&&!this.dry&&v.bleed<46&&this.vol>1200){v.bt=(v.bt||0)+dt;while(v.bt>.12){v.bt-=.12;v.bleed++;const s=1+v.bleed*.10;this.stain([v.hp[0]+gauss()*s,v.hp[1]-v.bleed*.07+gauss()*s*.8,v.hp[2]+gauss()*s*.7],rnd(1.1,2.3),0,.62,.6)}}v.flinch*=Math.exp(-dt*.9);
-  const ox=1-ss(.18,.6,v.lung),want=v.severed||v.brain>.10?0:clamp((v.P-34)/36,0,1)*(.35+.65*ox)*(1-clamp(v.brain*7,0,1))*(v.trauma>.3?0:1);
+  const ox=ss(.28,.62,v.o2),want=v.severed||v.brain>.10?0:clamp((v.P-34)/(shock<1?20:36),0,1)*ox*(1-clamp(v.brain*7,0,1))*(v.trauma>.3?0:1);
   v.con+=clamp(want-v.con,-dt*(v.severed||v.brain>.10||v.trauma>.3?5:.088),dt*.10);v.con=clamp(v.con,0,1);
-  const gone=v.severed||v.brain>.10;v.anoxia=gone||v.P<30||v.lung>.8?v.anoxia+dt:Math.max(0,v.anoxia-dt*.5);
-  if(!v.dead&&v.anoxia>(gone?2.2:this.fast?20:240)){v.dead=true;v.cause=v.severed?'head severed':v.brain>.10?'brain destroyed':v.heart>.03?v.hk=='shot'?'shot through the heart':v.hk=='knife'?'stabbed in the heart':'heart destroyed':v.lung>.8?'lungs destroyed':'blood loss'}
-  const rate=v.dead?0:v.con<.22?8:v.con<.78?27:15;v.br+=rate/60*dt;v.amp=(v.amp??1)+((v.dead?0:v.con<.22?.55:v.con<.78?.75:1)-(v.amp??1))*(1-Math.exp(-dt*1.2));
+  const gone=v.severed||v.brain>.10;v.anoxia=gone||v.P<30||v.o2<.12?v.anoxia+dt:Math.max(0,v.anoxia-dt*.5);
+  if(!v.dead&&v.anoxia>(gone?2.2:this.fast?20:240)){v.dead=true;v.cause=v.severed?'head severed':v.brain>.10?'brain destroyed':v.heart>.03?v.hk=='shot'?'shot through the heart':v.hk=='knife'?'stabbed in the heart':'heart destroyed':v.cord>41.5?'stopped breathing':v.o2<.2?'lungs collapsed':'blood loss'}
+  const rate=v.dead||apnea?0:v.con<.22?8:v.con<.78?27:15+17*ss(.12,.5,air)+8*ss(.1,.3,loss);v.rate=rate;v.br+=rate/60*dt;v.amp=(v.amp??1)+((v.dead||apnea?0:v.con<.22?.55:v.con<.78?.75:1)-(v.amp??1))*(1-Math.exp(-dt*1.2));
   v.droop+=((v.con<.22||v.dead?1:v.con<.78?.28*(1-v.con)/.5:0)-v.droop)*(1-Math.exp(-dt*(v.con<.22?1.7:.8)));v.sway+=dt*(v.dead?0:1)}
  // breathing, pulse and head carriage, laid over the elastic motion of the torso
  body(){const U=this.U,v=this.vit;let mx=0;const on=this.alive!==0,b=on?(.5-.5*Math.cos(v.br*2*PI))*(v.amp??1):0,h=on?this.beat()*.05*clamp(v.P/93,0,1):0,al=on?clamp(v.con*1.3,0,1):0,yaw=al*(noise(v.sway*.23,3,1)-.5)*.13,nod=on?al*(noise(v.sway*.31,9,4)-.5)*.05+v.droop*.24+v.flinch*al*.06*Math.sin(v.sway*21):0,tilt=on?v.droop*.09:0;
@@ -239,6 +253,7 @@ export class Sim{
   const now=this.t+.40/ a.v;const sh={n0,frags,a,i,P,k:0,t0:now,ent,exit,bones,R,last,len,dW,from:V.add(hit.w,dW,-40),s,E0,E1:exit?.5*a.m*P[P.length-1].v**2:0,v1:exit?P[P.length-1].v:0,depth:dep,peak:pk*2,through:!!exit,trace:P.slice(0,last+1).map(q=>q.dE)};
   if(this.cav.length<4&&(s<4))this.cav.push({i,a:A,d:cd,len,R,off,tm,t0:now,T:.00115*Math.max(pk,1.2)+.0012,pk});this.shots.push(sh);return sh}
  stepShots(){for(let q=this.shots.length-1;q>=0;q--){const s=this.shots[q],e=this.t-s.t0;if(e<0)continue;while(s.k<s.P.length&&s.P[s.k].t<=e&&this.bud<3){const k=s.k++,c=s.P[k],b=s.P[k+1];if(!b)break;const R=s.R[clamp(Math.round(k/s.last*63),0,63)];
+     if(this.alive!==0&&c.G){if(!s.lg&&this.lungAt(c.p)){s.lg=1;this.vit.hole??=[0,0];this.vit.hole[c.p[0]>0?1:0]=1}const y=this.cordAt(c.p,.5+s.a.r+R*.10);if(y)this.vit.cord=Math.max(this.vit.cord||0,y)}
      if(k%3==0&&c.G&&R>1.2&&this.alive!==0){this.shake(c.p,R*1.15+.6,R*.16);const v=this.vit,near=a=>a.some(q=>V.len(V.sub(this.pos(q),c.p))<1.1);if(near(this.vs.brain))v.hb+=R*.011;if(near(this.vs.heart)){v.hh+=R*.016;v.hp=v.hp||[...c.p];v.hk='shot';s.heart=(s.heart||0)+R*.016}}
      if(c.G||b.G){const g=-this.sG(c.p),tear=Math.max(0,R-Math.max(g,.6))*.16,r=s.a.r*(c.B?1.1:.8)+(.075+(s.a.rip||0))*R+tear;
       const st=R>6?4:2;if(k%st==0){const b2=s.P[k+st]||s.P[k+2]||b;if(R>6)this.bud++;this.seg(c.p,b2.p,r,r,R,{bone:s.bones.some(x=>Math.abs(x-k)<3)?clamp(1+R*.42,1.2,4.2):0})}
@@ -260,7 +275,7 @@ export class Sim{
    if(any){B.hit=(B.hit||0)+any;if(!B.snd){B.snd=1;this.ev.push(['slice'])}}B.p=to;if(B.s>B.s1+30){this.blade=null}if(B.p>=B.s1&&!B.done){B.done=1;this.jets();if(this.alive!==0){let a=0,b=0;for(const q of this.vs.heart){const p=this.pos(q),s=V.dot(B.dir,p);if(s<B.s0||s>B.s1)continue;V.dot(B.n,p)>B.c?a++:b++}if(a>8&&b>8)this.heartHit(.7,this.hc,0,[])}if(B.hit)this.relabel=true}}
   else{if(B.hold>0){B.s=Math.min(B.max,B.s+B.v*dt);if(B.s>0){const h=B.hit,a=V.add(h.p,h.d,B.p),b=V.add(h.p,h.d,B.s);if(B.s>B.p+.2){const u=this.dirLocal(h.i,B.up),w=this.dirLocal(h.i,B.n);const lo=[0,1,2].map(i=>Math.min(a[i],b[i])-2),hi=[0,1,2].map(i=>Math.max(a[i],b[i])+2);
       this.box(lo,hi,(i,x,y,z)=>{if(this.L[i]!=h.i)return;const q=[x-h.p[0],y-h.p[1],z-h.p[2]],l=V.dot(q,h.d);if(l<-1||l>B.s)return;const f=Math.abs(V.dot(q,u)),t=Math.abs(V.dot(q,w)),wd=1.35*Math.min(1,(B.max+.3-l)/3.5),c=Math.min(.16*(1-.5*f/1.35)-t,wd-f);if(c>-.5){if(c>this.G[i])this.G[i]=c;const e=enc(c);for(let j=0;j<3;j++)if(e>this.A[i*4+j])this.A[i*4+j]=e}});
-      if(!B.snd){B.snd=1;this.ev.push(['stab']);const nn=V.mul(h.d,-1);this.wound(h.i,V.add(h.p,nn,.15),nn,120,3.4);let r=0;for(let l=.5;l<B.max;l+=.7)r=Math.max(r,this.vessel(V.add(h.p,h.d,l),.25));this.leak(2.5,130);this.leak(Sim.hole(r),Sim.clot(r));const kw=this.wounds[this.wounds.length-1];if(kw){kw.b=Math.min(45,(1.5+Sim.hole(r)*.5)*(this.gore||2.5)/1.6);kw.k=r>.15?Sim.clot(r):130}this.kick(h.p,h.i,(d,l)=>V.mul(h.d,120*Math.exp(-l/5)),12)}if(this.alive!==0&&!B.heart&&this.nearHeart(V.add(h.p,h.d,B.s),1.1)){B.heart=1;this.vit.hk='knife';const n=V.mul(h.d,-1);this.heartHit(.16,V.add(h.p,h.d,B.s),h.i,[{p:V.add(h.p,n,.2),n}])}if(!this.dry)for(let l=B.p;l<B.s;l+=.9)this.stain(V.add(h.p,h.d,l),.95,0,.62,.7);B.p=B.s}}if(B.s>=B.max)B.hold-=dt}
+      if(!B.snd){B.snd=1;this.ev.push(['stab']);const nn=V.mul(h.d,-1);this.wound(h.i,V.add(h.p,nn,.15),nn,120,3.4);for(let l=.5;l<B.max;l+=.5){const p=V.add(h.p,h.d,l);if(this.lungAt(p)){this.vit.hole??=[0,0];this.vit.hole[p[0]>0?1:0]=1}const y=this.cordAt(p,.75);if(y)this.vit.cord=Math.max(this.vit.cord||0,y)}let r=0;for(let l=.5;l<B.max;l+=.7)r=Math.max(r,this.vessel(V.add(h.p,h.d,l),.25));this.leak(2.5,130);this.leak(Sim.hole(r),Sim.clot(r));const kw=this.wounds[this.wounds.length-1];if(kw){kw.b=Math.min(45,(1.5+Sim.hole(r)*.5)*(this.gore||2.5)/1.6);kw.k=r>.15?Sim.clot(r):130}this.kick(h.p,h.i,(d,l)=>V.mul(h.d,120*Math.exp(-l/5)),12)}if(this.alive!==0&&!B.heart&&this.nearHeart(V.add(h.p,h.d,B.s),1.1)){B.heart=1;this.vit.hk='knife';const n=V.mul(h.d,-1);this.heartHit(.16,V.add(h.p,h.d,B.s),h.i,[{p:V.add(h.p,n,.2),n}])}if(!this.dry)for(let l=B.p;l<B.s;l+=.9)this.stain(V.add(h.p,h.d,l),.95,0,.62,.7);B.p=B.s}}if(B.s>=B.max)B.hold-=dt}
    else{B.s-=B.v*.22*dt;if(B.s<2&&!B.w){B.w=1;this.relabel=true;const w=B.hit.w;this.spray(w,V.mul(B.dir,-1),60,40,260,.45,.2)}if(B.s<-26)this.blade=null}}}
  plane(i,n,c,d,s0,s1){const a=Math.abs(n[0])>Math.abs(n[1])?(Math.abs(n[0])>Math.abs(n[2])?0:2):(Math.abs(n[1])>Math.abs(n[2])?1:2),b=(a+1)%3,e=(a+2)%3,D=[NX,NY,NZ],S=[1,NX,XY],P=this.pieces[i];let cnt=0;const lo=[1e3,1e3,1e3],hi=[0,0,0],w=Math.ceil(.75/Math.abs(n[a])/H),x=[0,0,0];
   const B0=Math.max(0,Math.floor((P.lo[b]-VO[b])/H)-2),B1=Math.min(D[b],Math.ceil((P.hi[b]-VO[b])/H)+2),E0=Math.max(0,Math.floor((P.lo[e]-VO[e])/H)-2),E1=Math.min(D[e],Math.ceil((P.hi[e]-VO[e])/H)+2),{G,A,L}=this;
