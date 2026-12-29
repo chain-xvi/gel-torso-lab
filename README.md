@@ -42,8 +42,9 @@ Average depth in plain gel, with bones and organs left out:
 | .45 ACP hollow point | 523 J | 35 cm | 8.9 cm |
 | .44 Magnum hollow point | 1,442 J | 49 cm | 12.0 cm |
 | 5.56 mm | 1,730 J | 38 cm | 13.9 cm |
-| 7.62 x 39 mm | 2,045 J | 72 cm | 12.1 cm |
-| .308 Winchester | 3,352 J | 66 cm | 15.2 cm |
+| 5.45 x 39 mm (AK-74) | 1,499 J | 50 cm | 13.7 cm |
+| 7.62 x 39 mm (AK-47) | 1,983 J | 68 cm | 12.4 cm |
+| .308 / 7.62 NATO | 3,493 J | 60 cm | 16.4 cm |
 | .50 BMG | 16,634 J | over 1.5 m | 25.0 cm |
 | 12 ga birdshot, 40 pellets shown | 249 J | 10 cm | 1.9 cm per pellet |
 | 12 ga 00 buckshot, 9 pellets | 2,520 J | 40 cm | 4.3 cm per pellet |
@@ -51,8 +52,10 @@ Average depth in plain gel, with bones and organs left out:
 
 What these were checked against:
 
-- **9 mm, 5.56 mm, slug and 00 buckshot:** tuned to land near published 10% gelatin results.
-- **.22 LR, 7.62 x 39 mm and .308:** follow the [Letterman wound profiles](https://apps.dtic.mil/sti/pdfs/ADA181087.pdf). The .22 turns over once and carries on base first, stopping near 36.5 cm ([Hollerman 1990](https://wrrb.ca/sites/default/files/Hollermann%201990.pdf)). The Soviet 7.62 x 39 mm goes 25 to 27 cm before it tumbles, so it often leaves a torso without much damage. The 7.62 NATO goes 15 to 18 cm. Total depth and cavity width for the two rifle rounds are estimates.
+- **9 mm, slug and 00 buckshot:** tuned to land near published 10% gelatin results.
+- **.22 LR:** turns over once and carries on base first, stopping near 36.5 cm ([Hollerman 1990](https://wrrb.ca/sites/default/files/Hollermann%201990.pdf)).
+- **5.45 mm, 7.62 x 39 mm and .308:** the cavity along the whole path is fitted to [published wound profiles](https://commons.wikimedia.org/wiki/File:RussianWP.jpg). Both AK rounds open two cavities, one per turn. The Soviet 7.62 x 39 mm often leaves a torso before it tumbles. The .308 uses the 7.62 x 54R profile, which [Fackler](https://secondtry-v2.pages.dev/SpecialReports/spreport30%20Addendum.htm) says closely matches the US 7.62 NATO. The distance to the first turn varies by about 25% from shot to shot, as he reports.
+- **5.56 mm:** the same article implies about 36 cm deep and 14 cm wide.
 - **.45 ACP:** published 230 grain hollow points stop at 13.75 to 14.55 inches (35 to 37 cm) in bare 10% gelatin ([American Rifleman](https://www.americanrifleman.org/articles/2013/12/23/mastery-of-metals-federal-hst-and-guard-dog-loads/), [Speer](https://le.vistaoutdoor.com/downloads/catalogs/GoldDotPoster.pdf)).
 - **Birdshot:** published tests put most pellets around 4 inches (10 cm), with a range of 2 to 6 ([OutdoorHub](https://www.outdoorhub.com/?p=407074)).
 - **.44 Magnum:** an estimate. Published results run from 14 to 29 inches depending on the bullet and speed.
