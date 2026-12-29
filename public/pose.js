@@ -52,6 +52,9 @@ export const pose={
  upright(q){let g=q;for(let i=0;i<7;i++){const l=this.lean(g);g=[g[0]+q[0]-l[0],g[1]+q[1]-l[1],g[2]+q[2]-l[2]]}return g},
  posed(p){const u=this.dispAt(p),q=this.lean(this.bend([p[0]+u[0],p[1]+u[1],p[2]+u[2]])),r=this.rotY([q[0],0,q[2]-AZ],this.phi(q[1]));return[r[0],q[1],r[2]+AZ]},
  rest(w){const r=this.rotY([w[0],0,w[2]-AZ],-this.phi(w[1])),q=this.unbend(this.upright([r[0],w[1],r[2]+AZ]));const u=this.dispAt(q);return V.sub(q,this.dispAt(V.sub(q,this.dispAt(V.sub(q,u)))))},
+ // the head's place as a matrix, from posed space back to rest
+ headMat(){const f=p=>{const q=this.lean(this.bend(p)),r=this.rotY([q[0],0,q[2]-AZ],this.phi(q[1]));return[r[0],q[1],r[2]+AZ]},o=[0,55,1],w=f(o),X=[0,1,2].map(a=>{const e=[...o];e[a]+=4;return V.mul(V.sub(f(e),w),.25)}),[a,b,c]=X,bc=V.cross(b,c),ca=V.cross(c,a),ab=V.cross(a,b),d=1/V.dot(a,bc),R=[V.mul(bc,d),V.mul(ca,d),V.mul(ab,d)];
+  return[R[0][0],R[1][0],R[2][0],0,R[0][1],R[1][1],R[2][1],0,R[0][2],R[1][2],R[2][2],0,o[0]-V.dot(R[0],w),o[1]-V.dot(R[1],w),o[2]-V.dot(R[2],w),1]},
  // a push from a bullet, ball or blast. J in N s, applied at rest position p along world direction d
  shove(p,d,J){const P=this.po;if(!P)return;const h=Math.max(0,p[1]-4)/100,k=J*h/4.8;P.lx.v+=d[0]*k*1.5;P.lz.v+=d[2]*k*1.5;P.tw.v+=clamp((d[0]*(p[2]-AZ)-d[2]*p[0])*J*.0042,-4,4);
   if(p[1]>42){const y=(p[1]-46)/100,s=1+1.6*(1-P.nk),c=v=>clamp(v*s,-15,15);P.hp.v+=c(d[2]*J*y*13);P.hr.v+=c(-d[0]*J*y*13);P.hy.v+=c((d[0]*(p[2]-AZ)-d[2]*p[0])*J*.10)}},

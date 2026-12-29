@@ -28,31 +28,32 @@ vec3 env(vec3 d){vec3 c=back(d);
 `;
 
 // posture: where a point of the posed body sits in the body at rest
-const posture=`uniform vec2 uLn; // lean of the trunk
-uniform float uTw; // turn of the chest about the spine
-uniform vec4 uNk;uniform vec3 uNc[17]; // the head's rotation, and the curve of the neck. Same as in pose.js
-const vec3 NB=vec3(0,40.5,-2),NE=vec3(0,.957895,.0842105);
+const posture=`uniform float uTw; // turn of the chest about the spine
+uniform vec4 uNk; // the head's rotation. Same as in pose.js
 float phi(float y){return uTw*smoothstep(6.,34.,y);}
 float lvl(vec3 p){float x=max(0.,abs(p.x)-5.),z=max(0.,p.z-3.5);return p.y+.5*(p.z+1.)-.13*x*x-.8*z*clamp((44.-p.y)/3.,0.,1.);}
 float share(float s){float t=clamp((s-40.)/9.5,0.,1.);return .5*t+.5*t*t*(3.-2.*t);}
 vec3 turn(vec3 d,float a){float c=cos(a),s=sin(a);return vec3(d.x*c+d.z*s,d.y,d.z*c-d.x*s);}
 vec3 spin(vec3 d,float a){float c=cos(a);return d*c+cross(uNk.xyz,d)*sin(a)+uNk.xyz*dot(uNk.xyz,d)*(1.-c);}
+vec3 dirO(vec3 d,vec3 r){return turn(spin(d,uNk.w*share(lvl(r))),phi(r.y));}vec3 dirI(vec3 d,vec3 r){return spin(turn(d,-phi(r.y)),-uNk.w*share(lvl(r)));}
+`;
+const bending=`uniform vec2 uLn;uniform vec3 uNc[17]; // lean of the trunk, curve of the neck
+const vec3 NB=vec3(0,40.5,-2),NE=vec3(0,.957895,.0842105);
 vec3 knot(float s){float f=clamp((s-40.)/9.5,0.,1.)*16.;int i=min(15,int(f));return mix(uNc[i],uNc[i+1],f-float(i));}
 vec3 slice(vec3 q,float s){return NB+NE*(s-40.)+spin(q-knot(s),-uNk.w*share(s));}
 float rg(vec3 r){vec3 c=(r-vec3(-24.3,1.4,-14.2))/vec3(48.6,66.6,29.7);vec3 o=max(abs(c-.5)-.5,0.)*vec3(48.6,66.6,29.7);return texture(uG,c).r+length(o);}
 float sh; // share of the head's rotation at the point just looked up
 vec3 lean(vec3 p){float h=max(0.,p.y-4.),e=min(h,33.);float b=e*e/66.+(h-e);return p+vec3(uLn.x*b,-(uLn.x*p.x+uLn.y*(p.z+1.))*e/33.-dot(uLn,uLn)*(e*e*e/6534.+(h-e)*.5),uLn.y*b);}
 vec3 untw(vec3 p){sh=0.;vec3 q=turn(p+vec3(0,0,1),-phi(p.y))-vec3(0,0,1);{vec3 w=q;for(int i=0;i<6;i++)q+=w-lean(q);}if(q.y<28.||uNk.w<1e-4)return q;vec3 h=slice(q,49.5);float a=40.;vec3 n=q;if(lvl(q)>40.){float b=49.5;for(int i=0;i<9;i++){float m=(a+b)*.5;if(lvl(slice(q,m))>m)a=m;else b=m;}a=(a+b)*.5;n=slice(q,a);}
- if(lvl(h)>=49.5&&length(h-vec3(0,57,.5))<16.&&(a>48.8||rg(h)<rg(n))){sh=1.;return h;}sh=share(a);return n;}
-vec3 dirO(vec3 d,vec3 r){return turn(spin(d,uNk.w*share(lvl(r))),phi(r.y));}vec3 dirI(vec3 d,vec3 r){return spin(turn(d,-phi(r.y)),-uNk.w*share(lvl(r)));}
+ if(lvl(h)>=49.5&&length(h-vec3(0,57,.5))<16.&&(a>48.8||rg(h)<rg(n)))sh=1.;return n;}
 `;
 export const INV=[48,54,40];
 // one slice of the lookup from posed space to rest space, drawn once per frame
 export const invFS=`#version 300 es
 precision highp float;precision highp int;precision highp sampler3D;uniform sampler3D uU,uG;uniform float uZ;layout(location=0)out vec4 o;const vec3 VO=vec3(-24.3,1.4,-14.2);
-${posture}
+${posture}${bending}
 vec3 disp(vec3 q){return texture(uU,((q-VO)/2.7+.5)/vec3(19,26,12)).xyz;}
-void main(){vec3 p=vec3(-33.6,0.,-28.)+vec3(gl_FragCoord.xy,uZ+.5)*1.4;vec3 q=untw(p);q=q-disp(q-disp(q-disp(q-disp(q))));float a=sh,lo=a,hi=a;if(uNk.w>.05&&p.y>26.){for(int i=0;i<6;i++){vec3 e=vec3(0);e[i/2]=(i&1)==0?1.4:-1.4;untw(p+e);lo=min(lo,sh);hi=max(hi,sh);}}o=vec4(q-p,hi-lo>.45?1.:0.);}`;
+void main(){vec3 p=vec3(-33.6,0.,-28.)+vec3(gl_FragCoord.xy,uZ+.5)*1.4;vec3 q=untw(p);q=q-disp(q-disp(q-disp(q-disp(q))));o=vec4(q-p,sh);}`;
 export const sceneFS=(d='')=>`#version 300 es
 ${d}
 precision highp float;precision highp int;precision highp sampler3D;precision highp usampler3D;
@@ -78,8 +79,10 @@ const vec3 IO=vec3(-33.6,0.,-28.),IS=vec3(67.2,75.6,56.);
 float dec(float a){return (a*255.-128.)*(1.2/127.);}
 float bx(vec3 p,vec3 lo,vec3 hi){vec3 q=max(lo-p,p-hi);return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
 vec3 disp(vec3 q){return texture(uU,((q-VO)/2.7+.5)/vec3(19,26,12)).xyz;}
-// Posed point to rest point. The lookup can't be blended across the gap where the head hangs over the chest, so there it is worked out exactly
-vec3 home(vec3 p){vec3 u=(p-IO)/IS;vec4 a=texture(uInv,u);if(a.w<.01)return p+a.xyz;vec3 q=untw(p);return q-disp(q-disp(q));}
+// Posed point to rest point: the lookup for trunk and neck, one matrix for the head. Where the head hangs over the shoulders, whichever is solid wins
+uniform mat4 uHM;
+float rg(vec3 r){vec3 c=(r-VO)/VS;return texture(uG,c).r+length(max(abs(c-.5)-.5,0.)*VS);}
+vec3 home(vec3 p){vec4 a=texture(uInv,(p-IO)/IS);if(a.w<.004)return p+a.xyz;vec3 h=(uHM*vec4(p,1)).xyz;h-=disp(h);if(a.w>.996)return h;vec3 n=p+a.xyz;return lvl(h)>49.4&&rg(h)<rg(n)?h:n;}
 // deformed position -> rest position. vd>0 means we are inside a temporary cavity
 vec3 warp(vec3 q,int i,out float vd){vd=-9.;
  

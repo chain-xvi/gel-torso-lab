@@ -45,7 +45,7 @@ function wearing(p){const f=S.face,v=S.vit,H=S.holes||[];gl.activeTexture(gl.TEX
  gl.uniform4f(U(p,'uEye'),f.gx,f.gy,f.p0,f.p1);gl.uniform4f(U(p,'uLid'),f.lu,f.ll,0,v.dead&&opt.alive?1:0);gl.uniform4f(U(p,'uBrow'),f.bi,f.bo,Math.min(0,f.bi)*.7,.25+.5*Math.min(1,f.pain));gl.uniform2fv(U(p,'uEOk'),f.ok);gl.uniform1f(U(p,'uJaw'),f.jaw);stance(p)}
 let expo=.004;
 
-function stance(p){const C=S.column();gl.uniform1f(U(p,'uTw'),S.po.tw.x);gl.uniform2f(U(p,'uLn'),S.po.lx.x,S.po.lz.x);gl.uniform4f(U(p,'uNk'),...C.u,C.T);gl.uniform3fv(U(p,'uNc[0]'),C.k)}
+function stance(p){const C=S.column();gl.uniformMatrix4fv(U(p,'uHM'),false,S.headMat());gl.uniform1f(U(p,'uTw'),S.po.tw.x);gl.uniform2f(U(p,'uLn'),S.po.lx.x,S.po.lz.x);gl.uniform4f(U(p,'uNk'),...C.u,C.T);gl.uniform3fv(U(p,'uNc[0]'),C.k)}
 function posed(){const p=P.inv;if(!T.I){T.I=tex3(gl.RGBA16F,...INV,gl.LINEAR);F.I_=gl.createFramebuffer()}gl.bindFramebuffer(gl.FRAMEBUFFER,F.I_);gl.viewport(0,0,INV[0],INV[1]);gl.disable(gl.DEPTH_TEST);gl.useProgram(p);gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,T.U);gl.uniform1i(U(p,'uU'),0);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_3D,T.G);gl.uniform1i(U(p,'uG'),1);stance(p);
  for(let k=0;k<INV[2];k++){gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,T.I,0,k);gl.uniform1f(U(p,'uZ'),k);gl.drawArrays(gl.TRIANGLES,0,3)}}
 let warm=null;function draw(b){const bs=S.bodies(),wr=(S.vk||S.hk)&&P.multiW,p=warm||(wr?S.pieces.length>1?P.multiW:P.metalW:S.pieces.length>1?P.multi:bs.length||S.blade||S.club?P.metal:P.scene),m=vp(b);
