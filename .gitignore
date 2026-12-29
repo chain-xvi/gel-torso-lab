@@ -1,0 +1,12 @@
+node_modules/
+.wrangler/
+.dev.vars
+.env*
+__pycache__/
+*.npy
+*.npz
+tools/bp/
+tools/sel.json
+tools/want.txt
+tools/parts.txt
+tools/stl.txt
