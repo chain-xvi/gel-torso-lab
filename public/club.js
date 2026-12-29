@@ -60,6 +60,9 @@ export const club={
    let o=0,o0=0,o1=0,o2=0;for(let n=0;n<8;n++){const W=(n&1?fu:1-fu)*(n&2?fv:1-fv)*(n&4?ft:1-ft),m=k+(n&1)+(n&2?wx:0)+(n&4?wxy:0),m3=m*3;o+=g[m]*W;o0+=b[m3]*W;o1+=b[m3+1]*W;o2+=b[m3+2]*W}
    G[j]=Math.max(G[j]>0&&D>0?G[j]:-9,o);A[j*4]=o0;A[j*4+1]=o1;A[j*4+2]=o2}}
   this.touch('G',lo,hi);this.touch('A',lo,hi)},
+ // a bullet through bone: the harder it hits, the further the bone breaks up. A long bone shatters along its shaft
+ snap(i,p,E,rb){if(E<40)return;const long=Math.abs(p[0])>14.5&&p[1]<37,head=p[1]>50,R=clamp((.8+Math.sqrt(E)*.052)*(head?.55:1)+rb,1,long?5.2:3.8),ry=long?1.45:1,lo=[p[0]-R,p[1]-R*ry,p[2]-R],hi=[p[0]+R,p[1]+R*ry,p[2]+R],w=(long?.34:.22)*clamp(Math.sqrt(E)/45,.5,1.15);
+  this.box(lo,hi,(j,x,y,z)=>{if(this.L[j]!=i||this.A[j*4]>=150)return;const f=Math.hypot(x-p[0],(y-p[1])/ry,z-p[2])/R;if(f<1)this.frac(j,x,y,z,f,w)});if(!this.dry&&E>300)this.stain(p,R*.55,0,.6,.8)},
  // the brain can't be squeezed, so a cavity inside the closed skull loads all of it at once.
  // E: joules left inside. Cracks run out over the vault from both holes; past a point the far side opens
  inSkull(p){return Math.hypot(p[0]/7,(p[1]-58)/7.6,(p[2]-.5)/8.8)<1},
@@ -67,12 +70,12 @@ export const club={
    if(!gone)this.box(V.add(p,[-1,-1,-1]),V.add(p,[1,1,1]),(j,x,y,z)=>{if(L[j]!=i)return;const q=[x-C[0],y-C[1],z-C[2]],l=V.dot(q,u);if(l>r+.7||l<r-1.1)return;const e=V.len(V.add(q,u,-l)),c=enc(k-e);if(c>A[j*4])A[j*4]=c;if(rip&&s<rip){const g=k*1.1-e;if(g>G[j]){G[j]=g;const o=enc(g);A[j*4+1]=Math.max(A[j*4+1],o);A[j*4+2]=Math.max(A[j*4+2],o)}}});
    const d=.19,jag=n%5==0?rnd(-.4,.4)-w0*.8:0;if(n%5==0)w0=w0*.2+jag;t=V.add(t,V.cross(u,t),(noise(p[0]*.5+len,p[1]*.5,p[2]*.5)-.5)*.09+jag);u=V.norm(V.add(u,t,d/r));t=V.norm(V.add(t,u,-V.dot(t,u)));if(on)s+=d}},
  burst(i,E,ent,exit,d){if(E<90)return;const C=[0,57.5,.3],far=exit||V.add(ent,d,14),n=clamp(2+E/110|0,2,13),v=this.vit;
-  for(const[p,m]of[[ent,Math.ceil(n*.45)],[far,exit?n-Math.ceil(n*.45):Math.floor(n*.3)]]){const u=V.norm(V.sub(p,C)),a=V.norm(V.cross(u,[.3,.1,.95])),b=V.cross(u,a),h=rnd(6.28);for(let k=0;k<m;k++){const f=h+(k+rnd(-.25,.25))/m*6.283;this.crackLine(i,u,V.add(V.mul(a,Math.cos(f)),b,Math.sin(f)),clamp(rnd(2.5,5)+E*rnd(.006,.014),2.5,18),clamp(.19+E*.00004,.19,.30),E>600&&k%2==0?clamp(E/500,1,5):0)}}
+  for(const[p,m]of[[ent,Math.ceil(n*.45)],[far,exit?n-Math.ceil(n*.45):Math.floor(n*.3)]]){const u=V.norm(V.sub(p,C)),a=V.norm(V.cross(u,[.3,.1,.95])),b=V.cross(u,a),h=rnd(6.28);for(let k=0;k<m;k++){const f=h+(k+rnd(-.25,.25))/m*6.283;const t=V.add(V.mul(a,Math.cos(f)),b,Math.sin(f)),L=clamp(rnd(2.5,5)+E*rnd(.006,.014),2.5,18),w=clamp(.19+E*.00004,.19,.30),z=E>600&&k%2==0?clamp(E/500,1,5):0;this.late.push(()=>this.crackLine(i,u,t,L,w,z))}}
   this.ev.push(['bone',1]);if(E<650||!exit)return;
   // blown open: a ragged hole in the bone and scalp, plates around it lifted outwards
   const R=clamp(1.1+(E-650)/520,1.1,5.2),x=exit,n0=V.norm(V.sub(x,C)),q=V.add(x,n0,-.6);
   this.box(V.add(q,[-R*1.5,-R*1.5,-R*1.5]),V.add(q,[R*1.5,R*1.5,R*1.5]),(j,X,Y,Z)=>{if(this.L[j]!=i)return;const w=[X-q[0],Y-q[1],Z-q[2]],l=V.dot(w,n0),e=V.len(V.add(w,n0,-l));if(l<-R*.9)return;const c=R*(.55+.75*noise(X*.55+E,Y*.55,Z*.55))+(noise(X*1.7,Y*1.7,Z*1.7)-.5)*.9-Math.hypot(e,Math.min(0,l)*1.1);if(c>this.G[j])this.G[j]=c;const o=enc(c),k=j*4;for(let a=0;a<3;a++)if(o>this.A[k+a])this.A[k+a]=o});
-  this.dent(i,V.add(x,n0,-.2),V.mul(n0,-1),R*1.9,-clamp(R*.22,.25,.9),1,n0,0);if(!this.dry)this.stain(q,R*1.5,0,.8,.8);
+  this.late.unshift(()=>this.dent(i,V.add(x,n0,-.2),V.mul(n0,-1),R*1.9,-clamp(R*.22,.25,.9),1,n0,0));if(!this.dry)this.stain(q,R*1.5,0,.8,.8);
   const w=this.toWorld(i,x),dw=this.dirWorld(i,n0);this.spray(w,dw,30+R*26,80,750,.55,.16);this.gelbits(w,dw,14+R*16|0,520);for(let k=0;k<4+R*5;k++)this.spawn(w,V.mul(V.norm(V.add(dw,[rnd(-.6,.6),rnd(-.6,.6),rnd(-.6,.6)])),rnd(120,700)),rnd(.12,.42),2);const k=this.wound(i,V.add(q,n0,.2),n0,6+R*4,400);if(k)k.k=400;this.leak(5+R*3,500);if(this.alive!==0){v.hb+=clamp((E-650)/6000,0,.4);v.trauma=1.6}},
  // skin caught between a hard face and bone splits
  rip(i,p,d,ax,len,dep,w){const n=V.cross(ax,d),r=len/2+1;this.box(V.add(p,[-r,-r,-r]),V.add(p,[r,r,r]),(j,x,y,z)=>{if(this.L[j]!=i)return;const q=[x-p[0],y-p[1],z-p[2]],u=V.dot(q,ax),l=V.dot(q,d);if(l<-1.4||l>dep)return;const k=1-(2*u/len)**2;if(k<=0)return;const t=Math.abs(V.dot(q,n)+(noise(u*1.1+p[0],p[1],3)-.5)*.9+(noise(u*3.1,p[0],p[1])-.5)*.3),c=w*k*(1-.6*Math.max(0,l)/dep)-t;if(c<-.4)return;if(c>this.G[j])this.G[j]=c;const e=enc(c);if(e>this.A[j*4+1])this.A[j*4+1]=e;if(e>this.A[j*4+2])this.A[j*4+2]=e})},

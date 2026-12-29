@@ -69,7 +69,7 @@ export class Sim{
  reset(){this.G.set(this.G0);this.A.set(this.A0);this.S.set(this.S0);this.L.fill(0);this.t=0;
   for(const k of'GASL')this.touch(k,[0,0,0],k=='S'?[SX,SY,SZ]:[NX,NY,NZ]);
   this.pieces=[{lo:[VO[0]+.8,VO[1]+1.4,VO[2]+1.6],hi:[VO[0]+VS[0]-.8,VO[1]+VS[1]-.8,VO[2]+VS[2]-1.8]}];
-  this.cav=[];this.shots=[];this.metal=[];this.blade=null;this.ball=null;this.club=null;this.wounds=[];this.riv=[];this.blobs=[];this.flash=0;this.flashP=[0,30,0];this.torch=null;this.grab=null;this.relabel=false;this.job=null;this.fluidLost=0;
+  this.cav=[];this.shots=[];this.metal=[];this.blade=null;this.ball=null;this.club=null;this.late=[];this.wounds=[];this.riv=[];this.blobs=[];this.flash=0;this.flashP=[0,30,0];this.torch=null;this.grab=null;this.relabel=false;this.job=null;this.fluidLost=0;
   this.pn=0;this.pm=this.pm||12000;this.pp=this.pp||new Float32Array(this.pm*4);this.pv=this.pv||new Float32Array(this.pm*4);this.age=this.age||new Float32Array(this.pm);
   this.vol=5000;this.leaks=[];this.flow=0;this.lost=0;this.pool=0;this.vcut=[];this.vit={P:93,hr:72,ph:0,br:0,con:1,trauma:0,anoxia:0,brain:0,heart:0,lung:0,severed:false,dead:false,cord:0,o2:1,air:0,rate:15,col:[0,0],hole:[0,0],cause:'',flinch:0,droop:0,sway:0,hb:0,hh:0,stun:0,rh:'sinus',bleed:0,hp:null};this.freshFace();this.freshPose();this.clearFloor=true;this.lattice();if(this.ug)this.u.set(this.ug);else this.settle();this.last=null}
  touch(k,lo,hi){if(k=='G')this.gver=(this.gver||0)+1;if(k=='G'&&this.lk){const d=this.nd;this.nd=d?[d[0].map((v,i)=>Math.min(v,lo[i])),d[1].map((v,i)=>Math.max(v,hi[i]))]:[[...lo],[...hi]]}
@@ -255,7 +255,7 @@ export class Sim{
  lobe(a,x){x/=a.vr||1;let y=0,e=0;for(const[c,w,h]of a.lobes){y=Math.max(y,h*Math.exp(-(((x-c)/(x<c?w:w*1.15))**2)));e=c}return clamp(Math.max(y,x>e?a.flip:0),0,1)}
  track(a,hit,dW,s){const i=hit.i;let d=V.norm(this.dirLocal(i,dW)),p=V.add(hit.p,d,-.3),v=a.v;const ds=.4,P=[],bone0=0;let t=0,dep=0,inn=false,ex=1,yaw=0,left=0,bones=[],ent=null,exit=null,E=.5*a.m*v*v;const E0=E,Ar=PI*(a.r/100)**2;let n0=null,gap=0,hitB=0,dep0=0;
   for(let k=0;k<420;k++){const g=this.sG(p),q=this.ix(p),mine=q>=0&&this.L[q]==i,B=mine&&this.A[q*4]<128,G=mine&&g<0;let F=0;
-   if(G||B){gap=0;if(!ent){ent=p;n0=V.norm(V.sub(this.grad(p,1.1),V.mul(d,.6)))}dep+=ds;ex=Math.min(a.ex,ex+(a.ex-1)*ds/2.2+(B?.1:0));if(B&&a.yaw&&!hitB){hitB=1;dep0=Math.min(4,Math.max(0,a.yaw-dep))}if(a.yaw){const y=(dep-a.yaw+dep0)/(a.yl||5);yaw=a.lobes?this.lobe(a,dep+dep0):a.flip?(y<1?clamp(y,0,1):Math.max(a.flip,1-(y-1)/2.4)):Math.max(yaw,clamp(y,0,1))}const lung=this.S0[(((q%NX)>>1)+SX*(((q/NX|0)%NY>>1)+SY*((q/XY|0)>>1)))*4+2]>128&&!B?.38:1;const A=lung*(a.yaw?Ar*(1+yaw*(a.ya||3.4)):Ar*ex*ex),cd=a.yaw?a.cd+yaw*.62:a.cd;F=.5*1040*cd*A*v*v+(B?3.2e7:(a.Y||9e5))*A;
+   if(G||B){gap=0;if(!ent){ent=p;n0=V.norm(V.sub(this.grad(p,1.1),V.mul(d,.6)))}dep+=ds;ex=Math.min(a.ex,ex+(a.ex-1)*ds/2.2+(B?.1:0));if(B&&a.yaw&&!hitB){hitB=1;dep0=Math.min(4,Math.max(0,a.yaw-dep))}if(a.yaw){const y=(dep-a.yaw+dep0)/(a.yl||5);yaw=a.lobes?this.lobe(a,dep+dep0):a.flip?(y<1?clamp(y,0,1):Math.max(a.flip,1-(y-1)/2.4)):Math.max(yaw,clamp(y,0,1))}const lung=this.S0[(((q%NX)>>1)+SX*(((q/NX|0)%NY>>1)+SY*((q/XY|0)>>1)))*4+2]>128&&!B?.38:1;const A=lung*(a.yaw?Ar*(1+yaw*(a.ya||3.4)):Ar*ex*ex),cd=a.yaw?a.cd+yaw*.62:a.cd;F=B?.5*1900*(cd*1.5+.10)*A*v*v+9e7*A:.5*1040*cd*A*v*v+(a.Y||9e5)*A; // bone is denser and far stronger than gel
      if(B){d=jit(d,a.m<.005?.05:.022);if(!bones.length||P.length-bones[bones.length-1]>2)bones.push(P.length)}else d=jit(d,.003+.006*yaw)}
    else if(ent){gap+=ds;if(!exit&&gap>.7)exit=V.add(p,d,-gap)}
    const dE=F*ds/100;P.push({p,d,v,t,dE:dE/ds,B,G:G||B});E-=dE;t+=ds/100/Math.max(v,30);if(E<.5*a.m*32*32){break}v=Math.sqrt(2*E/a.m);p=V.add(p,d,ds);if(ent&&gap>14)break;if(!ent&&k>30)return null}
@@ -267,6 +267,7 @@ export class Sim{
  stepShots(){for(let q=this.shots.length-1;q>=0;q--){const s=this.shots[q],e=this.t-s.t0;if(e<0)continue;while(s.k<s.P.length&&s.P[s.k].t<=e&&this.bud<3){const k=s.k++,c=s.P[k],b=s.P[k+1];if(!b)break;const R=s.R[clamp(Math.round(k/s.last*63),0,63)];
      if(this.alive!==0&&c.G){if(!s.lg&&this.lungAt(c.p)){s.lg=1;this.vit.hole??=[0,0];this.vit.hole[c.p[0]>0?1:0]=1}const y=this.cordAt(c.p,.5+s.a.r+R*.10);if(y)this.vit.cord=Math.max(this.vit.cord||0,y)}
      if(c.G&&c.p[1]>50&&this.inSkull(c.p))s.Es=(s.Es||0)+c.dE*.4;
+     if(c.B&&s.bones.includes(k)&&!(s.nb>2)){s.nb=(s.nb||0)+1;this.snap(s.i,c.p,.5*s.a.m*c.v*c.v,s.a.r)}
      if(k%3==0&&c.G&&R>1.2)this.strain(c.p,R);
      if(k%3==0&&c.G&&R>1.2&&this.alive!==0){this.shake(c.p,R*1.15+.6,R*.16);const v=this.vit,near=a=>a.some(q=>V.len(V.sub(this.pos(q),c.p))<1.1);if(near(this.vs.brain))v.hb+=R*.011;if(near(this.vs.heart)){v.hh+=R*.016;v.hp=v.hp||[...c.p];v.hk='shot';s.heart=(s.heart||0)+R*.016}}
      if(c.G||b.G){const wide=clamp(k*.4/2.2,0,1),big=Math.max(0,R-5.6),r=s.a.r*(c.B?1.05:.72+(s.a.ex-1)*.62*wide)+.018*R+big*(s.a.frag?.62:.30)+(s.a.rip||0)*R*.55;
@@ -319,9 +320,10 @@ export class Sim{
  // --- main step ----------------------------------------------------------------------
  step(dt){if(dt<=0)return;const cap=.0009,real=Math.min(dt,.25);let n=Math.ceil(dt/cap);if(n>16){n=16;dt=n*cap}const h=dt/n;this.bud=0;
   for(let i=0;i<n;i++){this.t+=h;if(this.shots.length)this.stepShots();if(this.imps.length)this.stepImps();if(this.bl)this.stepBlast();if(this.blade)this.stepBlade(h);if(this.ball)this.stepBall(h);if(this.club)this.stepClub(h);this.soft(h);if(this.pieces.length>1&&i%2==0)this.rigid(h*2>dt?h:h*2)}
+  for(let q=0;q<2&&this.late.length;q++){this.late.shift()();this.relabel=true}
   this.drain(real);if(this.alive!==0)this.vitals(real);this.mime(real);this.carry(real);if(this.torch)this.stepTorch(dt);if(this.relabelSoon&&this.t>this.relabelSoon){this.relabelSoon=0;this.relabel=true}this.fluid(dt);if(!this.dry)this.spread();this.flash*=Math.exp(-dt/.006);if(this.flash<.002)this.flash=0;
   for(let i=this.cav.length-1;i>=0;i--)if(this.t-this.cav[i].t0>this.cav[i].T*9)this.cav.splice(i,1);
-  if(!this.job&&this.relabel&&!this.shots.length&&!this.bl)this.job=this.split();if(this.job&&this.job.next().done)this.job=null;
+  if(!this.job&&this.relabel&&!this.late.length&&!this.shots.length&&!this.bl)this.job=this.split();if(this.job&&this.job.next().done)this.job=null;
   const U=this.U,u=this.u,G=this.ug;for(let i=0,m=this.act.length;i<m;i++){const k=this.free[i]?0:1;U[i*4]=u[i*3]-G[i*3]*k;U[i*4+1]=u[i*3+1]-G[i*3+1]*k;U[i*4+2]=u[i*3+2]-G[i*3+2]*k}this.body();for(const[i,q]of this.ext){let a=0,b=0,c=0;for(const j of q){a+=U[j*4];b+=U[j*4+1];c+=U[j*4+2]}const k=1/q.length;U[i*4]=a*k;U[i*4+1]=b*k;U[i*4+2]=c*k}}
  // temporary cavity radius along each track right now -> texture for the shader
  cavities(){const o=[];for(const c of this.cav){let big=0;const n=o.length*256;for(let k=0;k<64;k++){const e=this.t-c.t0-c.tm[k];let f=0;if(e>0){const x=e/c.T,ph=Math.pow(x,.62)*PI/1.35;f=Math.abs(Math.sin(ph))*Math.exp(-x*.42)}const r=c.R[k]*f;if(r>big)big=r;const j=n+k*4;this.cavTex[j]=c.off[k*3];this.cavTex[j+1]=c.off[k*3+1];this.cavTex[j+2]=c.off[k*3+2];this.cavTex[j+3]=r}if(big>.03)o.push({i:c.i,a:c.a,d:c.d,len:c.len,big})}
@@ -330,7 +332,7 @@ export class Sim{
   this.cavNow=o.reduce((m,c)=>Math.max(m,c.big),0);return o}
  bodies(){const o=[];for(const m of this.imps)if(m.w&&m.ok&&this.t<m.t0)o.push({p:V.add(m.w,m.dW,-(m.t0-this.t)*m.a.v*100),d:m.dW,r:m.a.r,hl:m.a.hl,m:m.a.metal});for(const s of this.shots){const e=this.t-s.t0;let p,d;if(e<0){p=V.add(V.add(this.toWorld(s.i,s.P[0].p),s.dW,e*s.a.v*100),[0,0,0]);d=s.dW}else{const k=Math.min(s.k,s.P.length-1),c=s.P[k];p=this.toWorld(s.i,V.add(c.p,c.d,-clamp((c.t-e)*c.v*100,0,.4)));d=this.dirWorld(s.i,c.d);if(s.a.yaw)d=V.norm(V.add(d,[0,1,0],1.6*Math.sin(Math.min(k*.05,2.2))))}o.push({p,d,r:s.a.r,hl:s.a.hl,m:s.a.metal})}
   if(this.ball)o.push({p:this.ball.x,d:[1,0,0],r:this.ball.r,hl:0,m:0});for(const m of this.metal)if(o.length<10)o.push({p:this.toWorld(m.i,m.p),d:this.dirWorld(m.i,m.d),r:m.r,hl:m.hl,m:m.m});return o.slice(0,10)}
- busy(){return(this.alive!==0&&(!this.vit.dead||this.vit.hr>0||this.vit.droop<.985))||this.job||this.relabel||this.shots.length||this.cav.length||this.blade||this.ball||this.club||this.bl||this.riv.length||this.wounds.length||this.torch||this.grab||this.motion>.25||this.flash||this.pieces.some((p,i)=>i&&p.still<.4)||this.live()}
+ busy(){return(this.alive!==0&&(!this.vit.dead||this.vit.hr>0||this.vit.droop<.985))||this.job||this.relabel||this.shots.length||this.cav.length||this.blade||this.ball||this.club||this.late.length||this.bl||this.riv.length||this.wounds.length||this.torch||this.grab||this.motion>.25||this.flash||this.pieces.some((p,i)=>i&&p.still<.4)||this.live()}
  live(){for(let i=0;i<this.pn;i++)if(this.age[i]>=0)return true;return false}
 }
 Object.assign(Sim.prototype,wear,pose,club);
