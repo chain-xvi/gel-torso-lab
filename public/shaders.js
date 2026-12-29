@@ -328,9 +328,16 @@ vec3 shadeIn(vec3 p,vec3 r,int id,vec3 rd,bool wetSurf){gr=r;
  vec3 col=al*(key*df*3.3*uKey+amb*.52+bk*uKey*exp(-uSig*dep*g)*ao)+al*flash(p,n);
  vec3 hr=reflect(rd,n);float F=.03+.5*pow(1.-sat(dot(n,-rd)),5.);col+=min(env(hr),vec3(4.))*F*gl*(wetSurf?1.:.22)*mix(.3,1.,oc)*ao;
  return col;}
+// running blood: thin parts are a clear red, thick parts go dark, and it bulges and shines like a liquid.
+// c0: what the ray had gathered before it, T: what still gets through there, c: everything gathered in the end
+vec3 gore(vec3 r,vec3 n,vec3 rd,int id,float occ,vec3 c0,vec3 T,vec3 c){float fh=film(r);if(fh<=.012)return c;
+ vec3 rn=normalize(id==0?dirI(n,r):mat3(uPI[id])*n);vec3 t1=normalize(cross(rn,abs(rn.y)<.9?vec3(0,1,0):vec3(1,0,0))),t2=cross(rn,t1);const float E=.085;
+ float g1=film(r+t1*E)-film(r-t1*E),g2=film(r+t2*E)-film(r-t2*E);vec3 g=t1*g1+t2*g2;gr=r;if(id==0)g=dirO(g,r);else g=g*mat3(uPI[id]);vec3 fn=normalize(n-g*1.1);if(dot(fn,rd)>-.05)fn=normalize(fn-rd*(dot(fn,rd)+.06));
+ float a=1.-exp(-(fh-.012)*5.2);vec3 tr=exp(-fh*vec3(1.5,26.,30.)/max(.35,-dot(n,rd)));float nl=sat(dot(fn,uL)*.8+.2);vec3 bc=mix(vec3(.165,.0052,.004),vec3(.050,.0016,.0016),smoothstep(.06,.45,fh))*(nl*2.6*uKey+back(fn)*.55);
+ vec3 br=reflect(rd,fn);float bf=.028+.972*pow(1.-sat(-dot(fn,rd)),5.);vec3 sp=min(env(br),vec3(5.))*bf*occ*smoothstep(.02,.12,fh);return c0+T*(a*bc+sp)+(c-c0)*(1.-a)*tr*(1.-bf*.8);}
 void main(){
  vec2 q=((gl_FragCoord.xy+uJ)/uRes*2.-1.)*vec2(uRes.x/uRes.y,1.)*uTan;
- vec3 rd=normalize(uX*q.x+uY*q.y-uZ),ro=uRo,p=ro;vec3 T=vec3(1),col=vec3(0);bool in_=false,done=false;vec3 first=vec3(0);bool got=false;vec3 so=uRo;int bounce=0,kd=0,hi=0;vec3 hr=vec3(0);float tr=0.;bool miss=false;
+ vec3 rd=normalize(uX*q.x+uY*q.y-uZ),ro=uRo,p=ro;vec3 T=vec3(1),col=vec3(0);bool in_=false,done=false;vec3 first=vec3(0);bool got=false;vec3 so=uRo;int bounce=0,kd=0,hi=0;vec3 hr=vec3(0);int bI=-1;vec3 bR=vec3(0),bN=vec3(0),bD=vec3(0),bT=vec3(0),bC=vec3(0);float bO=1.;float tr=0.;bool miss=false;
 #ifndef MULTI
  if(uNB==0&&uBl==0){vec3 a=(uPlo[0]-2.-ro)/rd,b=(uPhi[0]+2.-ro)/rd,mi=min(a,b),ma=max(a,b);float t0=max(mi.x,max(mi.y,mi.z)),t1=min(ma.x,min(ma.y,ma.z));
   vec3 a2=(vec3(-17.9,0,-11.9)-ro)/rd,b2=(vec3(17.9,3.3,11.9)-ro)/rd,m2=min(a2,b2),M2=max(a2,b2);float s0=max(m2.x,max(m2.y,m2.z)),s1=min(M2.x,min(M2.y,M2.z));
@@ -367,11 +374,7 @@ void main(){
     if(cv>0.){vec3 h=vec3(.42,0,0);vec3 gs=vec3(texture(uS,rc+h.xyy/VS).r-texture(uS,rc-h.xyy/VS).r,texture(uS,rc+h.yxy/VS).r-texture(uS,rc-h.yxy/VS).r,texture(uS,rc+h.yyx/VS).r-texture(uS,rc-h.yyx/VS).r);
      gr=r;vec3 bn=normalize(n-rot(gs+1e-5,id)*1.25+(vec3(vn(r*1.9+3.),vn(r*1.9+11.),vn(r*1.9+19.))-.5)*.30);if(dot(bn,rd)>-.05)bn=normalize(bn-rd*(dot(bn,rd)+.06));float nl=sat(dot(bn,uL)*.75+.25);float thk=smoothstep(.4,.95,st);
      vec3 bc=mix(vec3(.125,.0045,.0035),vec3(.040,.0012,.0015),thk)*(nl*2.7*uKey+back(bn)*.6);vec3 br=reflect(rd,bn);float bf=.035+.965*pow(1.-sat(-dot(bn,rd)),5.);bc+=min(env(br),vec3(5.))*bf*(.55+.45*occ);col+=T*cv*.96*bc;T*=1.-cv*.96;}
-    // running blood: thin parts are a clear red, thick parts go dark, and it bulges and shines like a liquid
-    float fh=0.;if(bounce<1&&uShow.w>.5&&damp(r))fh=film(r);if(fh>.012){vec3 rn=normalize(id==0?dirI(n,r):mat3(uPI[id])*n);vec3 t1=normalize(cross(rn,abs(rn.y)<.9?vec3(0,1,0):vec3(1,0,0))),t2=cross(rn,t1);const float E=.085;
-     float g1=film(r+t1*E)-film(r-t1*E),g2=film(r+t2*E)-film(r-t2*E);gr=r;vec3 fn=normalize(n-(rot(t1,id)*g1+rot(t2,id)*g2)*1.1);if(dot(fn,rd)>-.05)fn=normalize(fn-rd*(dot(fn,rd)+.06));
-     float a=1.-exp(-max(0.,fh-.012)*5.2);vec3 tr=exp(-fh*vec3(1.5,26.,30.)/max(.35,-dot(n,rd)));float nl=sat(dot(fn,uL)*.8+.2);vec3 bc=mix(vec3(.165,.0052,.004),vec3(.050,.0016,.0016),smoothstep(.06,.45,fh))*(nl*2.6*uKey+back(fn)*.55);
-     vec3 br=reflect(rd,fn);float bf=.028+.972*pow(1.-sat(-dot(fn,rd)),5.);vec3 sp=min(env(br),vec3(5.))*bf*(.5+.5*occ)*smoothstep(.02,.12,fh);col+=T*(a*bc+sp);T*=(1.-a)*tr*(1.-bf*.8);}
+    if(bounce<1&&uShow.w>.5&&damp(r)){bR=r;bN=n;bD=rd;bT=T;bC=col;bI=id;bO=.5+.5*occ;} // blood here: shaded once, after the walk
     if(ch>0.){col+=T*ch*vec3(.018,.015,.013)*(1.+2.*sat(dot(n,uL)));T*=1.-ch*.96;}
     float lip=id==uHPc&&r.z>4.?exp(-pow(r.x/3.6,2.)-pow((r.y-49.6)/3.2,2.)):0.;rd=refract(rd,n,1./mix(IOR,1.05,min(1.,lip*1.5)));in_=true;p+=rd*.07;bounce++;if(max(T.r,max(T.g,T.b))<.02){done=true;break;}
    }else{float s=max(d*.86,.015);p+=rd*s;tr+=s;}
@@ -407,6 +410,7 @@ void main(){
  if(kd==2){col+=T*shadeBase(p,rd);done=true;}else if(kd>2){col+=T*shadeIn(p,hr,hi,rd,kd==3);done=true;}
  vec3 hp;if(!done){vec3 w=world(in_?p:so,rd,!got,hp);if(in_)w*=.8;col+=T*w;if(!got)first=hp;}
  vec4 c=uVP*vec4(first,1);gl_FragDepth=clamp(c.z/c.w*.5+.5,0.,.99999);
+ if(bI>=0)col=gore(bR,bN,bD,bI,bO,bC,bT,col);
  o=vec4(max(col,0.),1.);}`;
 
 // droplets, gel crumbs, bone chips, sparks: sphere impostors stretched along their velocity

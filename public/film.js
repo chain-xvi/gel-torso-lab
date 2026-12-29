@@ -33,7 +33,7 @@ export const film={
     let d=sl>.02?V.mul(t,1/sl):[1,0,0];const sd=V.cross(n,d);
     // follow what is already wet, wander a little on dry skin, keep some of the old heading
     const f=V.add(r.p,d,.55),wl=this.wetAt(V.add(f,sd,.28))+.6*this.wetAt(V.add(f,sd,.7)),wr=this.wetAt(V.add(f,sd,-.28))+.6*this.wetAt(V.add(f,sd,-.7)),wm=this.wetAt(f),wet=Math.max(wl,wr,wm)*F255;
-    const turn=((noise(r.p[1]*.24+r.w,r.w,3)-.5)*1.7+(noise(r.p[1]*.9,r.w,9)-.5)*.9)*(wm>12?.3:1)+clamp((wl-wr)*.022,-1.1,1.1)*(wm>12?.6:1);d=V.norm(V.add(d,sd,turn));if(r.d)d=V.norm(V.add(V.mul(d,.5),r.d,.5));
+    const turn=((noise(r.p[1]*.24+r.w,r.w,3)-.5)*1.25+(noise(r.p[1]*.9,r.w,9)-.5)*.6)*(wm>12?.3:1)+clamp((wl-wr)*.022,-1.1,1.1)*(wm>12?.6:1);d=V.norm(V.add(d,sd,turn));if(r.d)d=V.norm(V.add(V.mul(d,.5),r.d,.5));
     // the first trickle from a wound sets the channel; the rest keep to it, unless the body has moved and it no longer runs downhill
     const W=r.way;if(W){while(r.at<W.length&&V.len(V.sub(W[r.at],r.p))<.3)r.at++;if(r.at<W.length){const j=(r.j??=gs()*.26*Math.sqrt(r.m)+.05*gs()),e=V.sub(V.add(W[r.at],sd,j*(.4+1.2*noise(r.at*.23,r.w,4))),r.p),l=V.len(e);if(l<1.4&&V.dot(e,g)>-.15*l)d=V.norm(V.add(V.mul(e,1/l),d,.06));else W.length=r.at}else if(!W.length||V.len(V.sub(W[W.length-1],r.p))>.42){W.push([...r.p]);r.at=W.length}}
     d=V.norm(V.sub(d,V.mul(n,V.dot(d,n))));
