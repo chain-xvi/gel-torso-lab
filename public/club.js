@@ -25,7 +25,7 @@ export const club={
   const pts=[];if(c.half)for(let u=-(k=='bat'?13:E);u<=(k=='bat'?24:E);u+=k=='bat'?2.4:1.1)pts.push([u,k=='axe'?curve(u):0]);else pts.push([0,0],[c.r*.9,-.05],[-c.r*.9,-.05]);
   // walk the swing until some part of the head touches the body or what it wears
   let f=null;for(let s=-30;s<6&&!f;s+=.4){const A=this.clubAt(C,s);for(const[u,e]of pts){const q=V.add(V.add(A.o,A.x,u),A.y,e);for(let i=0;i<this.pieces.length;i++){const p=this.toLocal(i,q),j=this.ix(p);const g=(this.vk||this.hk)&&this.cover(p,i);if(g||j>=0&&this.L[j]==i&&this.sG(p)<0){f={s,u,e,p,i,g,q};break}}if(f)break}}
-  f=f||{s:0,u:0,e:0,p:hit.p,i:hit.i,g:null,q:hit.w};C.s0=f.s;C.f=f;const A=this.clubAt(C,f.s);this.toWorld(f.i,f.p);C.dl=V.norm(this.dirLocal(f.i,A.y));C.hl=V.norm(this.dirLocal(f.i,A.x));C.dw=A.y;this.club=C;this.ev.push(['swing'])},
+  f=f||{s:0,u:0,e:0,p:hit.p,i:hit.i,g:null,q:hit.w};C.s0=f.s;C.f=f;const A=this.clubAt(C,f.s);this.toWorld(f.i,f.p);C.dl=V.norm(this.dirLocal(f.i,A.y));C.hl=V.norm(this.dirLocal(f.i,A.x));C.dw=A.y;this.club=C;this.ev.push(['swing',{bat:.6,hammer:.45,sledge:1,axe:.8}[k],+(Math.log(5)/.8*-START/(c.v*100)/.70).toFixed(2)])},
  meetClub(C){const{f,c}=C,d=C.dl;C.st=1;C.v=c.v*100;C.E=.5*c.m*c.v*c.v;let t=0;if(f.g)for(;t<4&&!(this.ix(V.add(f.p,d,t))>=0&&this.sG(V.add(f.p,d,t))<0);t+=.1);C.gap=t;C.s1=V.add(f.p,d,t);C.hard=f.g=='plate'||f.g=='helmet';C.cut=C.k=='axe'&&!f.g;
   // first bone straight ahead, looking across the width of the face
   let tb=99,bp=null;for(const u of c.half?[-4,-2,0,2,4]:[-c.r*.6,0,c.r*.6])for(let l=0;l<7&&l<tb;l+=.12){const p=V.add(V.add(C.s1,C.hl,u),d,l),q=this.ix(p);if(q>=0&&this.L[q]==f.i&&this.A[q*4]<126){tb=l;bp=p;break}}

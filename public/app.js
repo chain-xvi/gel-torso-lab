@@ -109,14 +109,14 @@ const LAY={soft:'soft vest',plate:'plate',helmet:'helmet'};
 // ---- sound
 const Z=new Sound(),wake=()=>{if(opt.snd)Z.wake()};
 const bang=a=>{const c=AMMO[a];return{x:+clamp(Math.log10(.5*c.m*c.v*c.v*(c.n||1)/110)/2.18,0,1).toFixed(2),v:c.v,auto:!['44mag','308','bird','buck','slug'].includes(a)}};
-Z.first=[...['pistol','rifle','buck','slug','308','45acp','22lr','44mag','762x39','545x39','50bmg','bird'].map(k=>['gun',bang(k)]),...['soft','flesh','bone'].map(k=>[k,{x:.6}]),['slice'],['stab'],['swing'],['gasp'],['drip']];
+Z.first=[...['pistol','rifle','buck','slug','308','45acp','22lr','44mag','762x39','545x39','50bmg','bird'].map(k=>['gun',bang(k)]),...['soft','flesh','bone'].map(k=>[k,{x:.6}]),['slice'],['stab'],['wood'],['gasp'],['drip']];
 let sayT=0,brk=0,hiss=null;
 function sound([k,a,z=.6]){if(!opt.snd||!Z.ac)return;const r=ts<.9?clamp(Math.pow(ts,.3),.22,1):1,p=(n,x,g,o={})=>Z.play(n,x,g,{rate:r,...o});
  if(k=='shot'){const G=bang(a),x=G.x,shell=!!GUN.shotgun.find(q=>q[0]==a);p('gun',G,.55+.45*x,{wet:.5+.5*x,n:3});if(r==1&&a!='44mag'&&a!='308')p(shell?'hull':'case',{x:x>.45?.6:.3},.20,{delay:.55+Math.random()*.2,wet:.5,pan:.35,n:4})}
  else if(k=='flesh')p('flesh',{x:+(+a).toFixed(1)},.30+.45*a,{wet:.12,n:4});else if(k=='bone')p('bone',{x:+(+a).toFixed(1)},.25+.35*a,{wet:.15,n:4});
  else if(k=='hitflesh')p('flesh',{x:1},.35+.5*z,{wet:.2,n:3});else if(k=='wood'||k=='tock')p(k,null,.35+.45*a,{wet:.35,n:2});
  else if(k=='boom')p('boom',null,1,{wet:1});else if(k=='thud'){p('flesh',{x:1},.75*a,{wet:.25,n:3});p('bone',{x:.8},.45*a,{wet:.2,delay:.003,n:3})}
- else if(k=='slice'||k=='stab')p(k,null,.6,{wet:.15,n:3});else if(k=='swing')p('swing',null,.4,{wet:.2,n:2});else if(k=='clank')p('metal',null,.5*a,{wet:.5,n:2});
+ else if(k=='slice'||k=='stab')p(k,null,.6,{wet:.15,n:3});else if(k=='swing')p('swing',a?{x:a,len:z}:{x:.35},.34+.2*(a??.35),{wet:.2,n:2});else if(k=='clank')p('metal',null,.5*a,{wet:.5,n:2});
  else if(k=='armor')p(a,a=='soft'?{x:+z.toFixed(1)}:null,.45+.4*z,{wet:.35,n:3});else if(k=='gasp'){const t=performance.now();if(t-sayT>700){sayT=t;p('gasp',null,.16+.12*(+a||0),{delay:.09,wet:.2,n:3})}}
  else if(k=='drip'&&r==1)p('drip',null,.05+Math.random()*.05,{wet:.5,n:6,pan:Math.random()*.6-.3});else if(k=='flat')p('out',{len:2.2,x:.5},.16,{delay:.3})}
 // breathing you can hear, louder and faster with pain

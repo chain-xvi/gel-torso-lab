@@ -253,11 +253,11 @@ vec3 shadeWear(vec3 p,vec3 r,int id,vec3 rd,float g){wear(r,id,g);int kind=ak;ve
   else{float e=abs(fract((r.x+r.y)*.16)-.5);al*=1.-.35*smoothstep(.02,.0,e);e=abs(fract((r.x-r.y)*.16)-.5);al*=1.-.35*smoothstep(.02,.0,e);
    if(r.y>9.5&&r.y<13.5&&abs(r.x)>8.){float q=smoothstep(.12,.0,min(abs(r.y-9.7),abs(r.y-13.3)));al=mix(vec3(.020,.022,.027)*(.7+.6*vn(r*24.)),al*.5,q);}}}
  float ao=1.;for(int i=0;i<uNH;i++){vec3 k=r-uHo[i].xyz;float t=dot(k,uHd[i].xyz);if(abs(t)>3.)continue;vec3 q=k-uHd[i].xyz*t;float l=length(q),R=abs(uHo[i].w),nn=vn(k*4.+float(i)*5.);bool dent=uHo[i].w<0.;
-  float th=atan(dot(q,vec3(.6,.2,.77)),q.y+.3*q.x);float fr=.7+.7*vn(vec3(th*3.,float(i)*3.,l*2.));
-  float x=l/(R*fr+.05);vec3 core=kind==3?vec3(.30,.27,.16):kind==2?vec3(.42,.41,.38):vec3(.44,.36,.15);
+  vec2 dv=normalize(vec2(dot(q,vec3(.6,.2,.77)),q.y+.3*q.x)+1e-4);float fr=.45+1.1*vn(vec3(dv*(2.5+R*5.),float(i)*3.));
+  float x=l<R?l/R:1.+(l-R)/(min(R,.75)*fr+.03);vec3 core=kind==3?vec3(.30,.27,.16):kind==2?vec3(.42,.41,.38):vec3(.44,.36,.15);
   if(x<2.6){float a=smoothstep(dent?1.15:2.3,dent?.7:1.2,x);al=mix(al,core*(.35+.9*vn(k*14.)),a*.85);al*=mix(1.,.35,smoothstep(1.,.2,x)*(dent?.8:1.));if(dent){n0=normalize(n0+q/max(l,.05)*-.9*smoothstep(1.2,.5,x)*smoothstep(0.,.3,x));}ao*=mix(1.,.5,smoothstep(1.,0.,x));}
   if(kind==3&&dent)al=mix(al,vec3(.16,.155,.14),smoothstep(2.4,1.2,x)*.5);
-  float bu=uHk[i].y;if(bu>.5)al=mix(al,vec3(.012),smoothstep(R*2.6,R*.7,l+nn*1.4)*.92);
+  float bu=uHk[i].y;if(bu>.5)al=mix(al,vec3(.012),smoothstep(R+2.6,R+.1,l+(nn-.5)*2.2+(vn(vec3(dv*7.,2.))-.5)*1.4)*.94);
   float w=uHk[i].x;if(w>.02&&uShow.w>.5){float drip=max(0.,-q.y)*smoothstep(1.1,.0,abs(q.x))*.6;float s=smoothstep(w,w*.55,l-drip+(nn-.5)*1.1);al=mix(al,vec3(.060,.004,.004),s*.9);gl=mix(gl,.8,s);}}
  vec3 n=rot(n0,id);if(dot(n,rd)>0.)n=normalize(n-rd*dot(n,rd)*1.05);vec3 key=through(p+n*.35,uL,10,46.);return lit(al,gl,n,p,rd,key,ao*sat(.6+.4*wear(r+n0*1.2,id,g)/1.0));}
 #endif
