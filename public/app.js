@@ -1,4 +1,4 @@
-import {quadVS,sceneFS,partVS,partFS,blobVS,blobFS,accFS,postFS,VO} from './shaders.js';
+import {quadVS,sceneFS,invFS,INV,partVS,partFS,blobVS,blobFS,accFS,postFS,VO} from './shaders.js';
 import {Sim,V,AMMO,clamp,NX,NY,NZ,SX,SY,SZ,LX,LY,LZ} from './sim.js';
 import {AX,AY,AZ} from './wear.js';
 import {Sound} from './sound.js';
@@ -25,7 +25,7 @@ function upload(){const d=S.dirty;let any=false;if(S.vestDirty){S.vestDirty=fals
  gl.bindTexture(gl.TEXTURE_3D,T.U);gl.texSubImage3D(gl.TEXTURE_3D,0,0,0,0,LX,LY,LZ,gl.RGBA,gl.FLOAT,S.U);return any}
 function fbo(tex,depth){const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,tex,0);if(depth)gl.framebufferRenderbuffer(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.RENDERBUFFER,depth);return f}
 function size(s){const d=Math.min(devicePixelRatio||1,2);W=Math.max(2,Math.round(innerWidth*d));HH=Math.max(2,Math.round(innerHeight*d));if(cv.width!=W||cv.height!=HH){cv.width=W;cv.height=HH}
- const w=Math.max(2,Math.round(W*s)&~1),h=Math.max(2,Math.round(HH*s)&~1);if(w==fw&&h==fh)return;fw=w;fh=h;for(const k of['c','a'])if(T[k])gl.deleteTexture(T[k]);if(T.d)gl.deleteRenderbuffer(T.d);for(const k in F)gl.deleteFramebuffer(F[k]);
+ const w=Math.max(2,Math.round(W*s)&~1),h=Math.max(2,Math.round(HH*s)&~1);if(w==fw&&h==fh)return;fw=w;fh=h;for(const k of['c','a'])if(T[k])gl.deleteTexture(T[k]);if(T.d)gl.deleteRenderbuffer(T.d);for(const k in F)if(k!='I_')gl.deleteFramebuffer(F[k]);
  T.c=tex2(gl.RGBA16F,w,h,gl.LINEAR);T.a=tex2(gl.RGBA16F,w,h,gl.LINEAR);T.d=gl.createRenderbuffer();gl.bindRenderbuffer(gl.RENDERBUFFER,T.d);gl.renderbufferStorage(gl.RENDERBUFFER,gl.DEPTH_COMPONENT24,w,h);F.c=fbo(T.c,T.d);F.a=fbo(T.a);acc=0}
 // ---- camera
 function basis(){const c=Math.cos(cam.pitch),z=[Math.sin(cam.yaw)*c,Math.sin(cam.pitch),Math.cos(cam.yaw)*c],x=V.norm(V.cross([0,1,0],z)),y=V.cross(z,x);const asp=innerWidth/innerHeight,fit=asp<1.05?1.05/asp:1;let ro=V.add(cam.t,z,cam.dist*(asp<1.05?Math.min(fit,1.9)*.86:1));if(ro[1]<1.5)ro=[ro[0],1.5,ro[2]];return{x,y,z,ro}}
@@ -38,14 +38,16 @@ function light(p){gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_3D,T.N
 let sorted=new Float32Array(0),sv,no=0;
 function parts(){const n=S.pn,a=new Float32Array(n*8);let i=0,e=n-1;for(let k=0;k<n;k++){const kind=S.pv[k*4+3],hide=kind<.5&&!opt.fluid;const j=(kind<2.5?i++:e--)*8;for(let q=0;q<4;q++){a[j+q]=S.pp[k*4+q];a[j+4+q]=S.pv[k*4+q]}if(hide)a[j+3]=0;const st=S.age[k]<0?0:expo;for(let q=4;q<7;q++)a[j+q]*=st;const l=Math.hypot(a[j+4],a[j+5],a[j+6])/Math.max(a[j+3],.01),m=l>5?5/l:1;for(let q=4;q<7;q++)a[j+q]=a[j+q]/Math.max(a[j+3],.01)*m}no=i;return a}
 // armor, the marks on it, and the face
-function wearing(p){const f=S.face,v=S.vit,H=S.holes||[];gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_3D,T.V);gl.uniform1i(U(p,'uV'),9);const i=(n,x)=>gl.uniform1i(U(p,n),x);i('uVest',S.vk||0);i('uHelm',S.hk?1:0);i('uVPc',S.vestPiece());i('uHPc',S.headPiece());i('uNH',S.vk||S.hk?H.length:0);
+function wearing(p){const f=S.face,v=S.vit,H=S.holes||[];gl.activeTexture(gl.TEXTURE9);gl.bindTexture(gl.TEXTURE_3D,T.V);gl.uniform1i(U(p,'uV'),9);gl.activeTexture(gl.TEXTURE10);gl.bindTexture(gl.TEXTURE_3D,T.I);gl.uniform1i(U(p,'uInv'),10);gl.uniform3fv(U(p,'uLt'),S.back(LDIR,30));gl.uniform3fv(U(p,'uLh'),S.back(LDIR,56));const i=(n,x)=>gl.uniform1i(U(p,n),x);i('uVest',S.vk||0);i('uHelm',S.hk?1:0);i('uVPc',S.vestPiece());i('uHPc',S.headPiece());i('uNH',S.vk||S.hk?H.length:0);
  if(H.length){gl.uniform4fv(U(p,'uHo[0]'),H.flatMap(h=>[...h.p,h.r]));gl.uniform4fv(U(p,'uHd[0]'),H.flatMap(h=>[...h.d,0]));gl.uniform2fv(U(p,'uHk[0]'),H.flatMap(h=>[S.dry?0:h.blood*(1-Math.exp(-(S.t-h.t)*.35))*2.6,h.burn||0]))}
  gl.uniform4f(U(p,'uEye'),f.gx,f.gy,f.p0,f.p1);gl.uniform4f(U(p,'uLid'),f.lu,f.ll,0,v.dead&&opt.alive?1:0);gl.uniform4f(U(p,'uBrow'),f.bi,f.bo,Math.min(0,f.bi)*.7,.25+.5*Math.min(1,f.pain));gl.uniform2fv(U(p,'uEOk'),f.ok);gl.uniform1f(U(p,'uJaw'),f.jaw);gl.uniform2f(U(p,'uTw'),S.po.tw.x,S.po.hy.x);gl.uniform2f(U(p,'uNk'),S.po.hp.x+(S.po.tr||0),S.po.hr.x)}
 let expo=.004;
+function posed(){const p=P.inv;if(!T.I){T.I=tex3(gl.RGBA16F,...INV,gl.LINEAR);F.I_=gl.createFramebuffer()}gl.bindFramebuffer(gl.FRAMEBUFFER,F.I_);gl.viewport(0,0,INV[0],INV[1]);gl.disable(gl.DEPTH_TEST);gl.useProgram(p);gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,T.U);gl.uniform1i(U(p,'uU'),0);gl.uniform2f(U(p,'uTw'),S.po.tw.x,S.po.hy.x);gl.uniform2f(U(p,'uNk'),S.po.hp.x+(S.po.tr||0),S.po.hr.x);
+ for(let k=0;k<INV[2];k++){gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,T.I,0,k);gl.uniform1f(U(p,'uZ'),k);gl.drawArrays(gl.TRIANGLES,0,3)}}
 let warm=null;function draw(b){const bs=S.bodies(),wr=(S.vk||S.hk)&&P.multiW,p=warm||(wr?S.pieces.length>1?P.multiW:P.metalW:S.pieces.length>1?P.multi:bs.length||S.blade?P.metal:P.scene),m=vp(b);
  gl.disable(gl.BLEND);if(S.clearFloor){gl.bindFramebuffer(gl.FRAMEBUFFER,floorF);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);S.clearFloor=false}
  if(S.blobs.length){gl.bindFramebuffer(gl.FRAMEBUFFER,floorF);gl.viewport(0,0,1024,1024);gl.useProgram(P.blob);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(S.blobs),gl.STREAM_DRAW);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0);gl.vertexAttribDivisor(0,0);gl.disableVertexAttribArray(1);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.drawArrays(gl.POINTS,0,S.blobs.length/4);gl.disable(gl.BLEND);S.blobs.length=0}
- gl.bindFramebuffer(gl.FRAMEBUFFER,F.c);gl.viewport(0,0,fw,fh);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.useProgram(p);gl.bindVertexArray(null);
+ posed();gl.bindFramebuffer(gl.FRAMEBUFFER,F.c);gl.viewport(0,0,fw,fh);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.useProgram(p);gl.bindVertexArray(null);
  [['uG',T.G],['uA',T.A],['uC',T.C],['uS',T.S],['uU',T.U],['uLab',T.L]].forEach(([n,t],i)=>{gl.activeTexture(gl.TEXTURE0+i);gl.bindTexture(gl.TEXTURE_3D,t);gl.uniform1i(U(p,n),i)});
  const cs=S.cavities();gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,T.cav);gl.texSubImage2D(gl.TEXTURE_2D,0,0,0,64,4,gl.RGBA,gl.FLOAT,S.cavTex);gl.uniform1i(U(p,'uCav'),6);gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,T.fl);gl.uniform1i(U(p,'uFl'),7);
  wearing(p);light(p);gl.uniformMatrix4fv(U(p,'uVP'),false,m);gl.uniform3fv(U(p,'uRo'),b.ro);gl.uniform3fv(U(p,'uX'),b.x);gl.uniform3fv(U(p,'uY'),b.y);gl.uniform3fv(U(p,'uZ'),b.z);gl.uniform2f(U(p,'uRes'),fw,fh);
@@ -164,7 +166,7 @@ addEventListener('resize',()=>dirtyView=true);
 // ---- start
 let manual=false;
 (async()=>{if(!gl)return fail('This needs WebGL 2, which this browser has turned off.');if(!gl.getExtension('EXT_color_buffer_float')&&!gl.getExtension('EXT_color_buffer_half_float'))return fail('This graphics chip cannot draw to high-precision textures.');gl.getExtension('OES_texture_float_linear');
- const c=gl.getExtension('KHR_parallel_shader_compile');P={scene:prog(quadVS,sceneFS()),metal:prog(quadVS,sceneFS('#define METAL')),multi:prog(quadVS,sceneFS('#define METAL\n#define MULTI')),part:prog(partVS,partFS),blob:prog(blobVS,blobFS),acc:prog(quadVS,accFS),post:prog(quadVS,postFS)};
+ const c=gl.getExtension('KHR_parallel_shader_compile');P={scene:prog(quadVS,sceneFS()),metal:prog(quadVS,sceneFS('#define METAL')),multi:prog(quadVS,sceneFS('#define METAL\n#define MULTI')),part:prog(partVS,partFS),blob:prog(blobVS,blobFS),acc:prog(quadVS,accFS),post:prog(quadVS,postFS),inv:prog(quadVS,invFS)};
  const bar=f=>$('lb').style.width=(f*100).toFixed(0)+'%';const res=await fetch('anatomy.txt');if(!res.ok)throw Error('anatomy '+res.status);const total=4316548,rd=res.body.getReader(),b64=new Uint8Array(total);let got=0;
  for(;;){const{done,value}=await rd.read();if(done)break;b64.set(value.subarray(0,total-got),got);got=Math.min(total,got+value.length);bar(got/total*.6)}
  const lut=new Uint8Array(128);'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'.split('').forEach((c,i)=>lut[c.charCodeAt(0)]=i);const bin=new Uint8Array(total/4*3-(b64[total-1]==61)-(b64[total-2]==61));

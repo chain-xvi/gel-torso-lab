@@ -27,6 +27,26 @@ vec3 env(vec3 d){vec3 c=back(d);
  return c;}
 `;
 
+// posture: where a point of the posed body sits in the body at rest
+const posture=`uniform vec2 uTw; // turn of the chest and of the head about the spine
+float phi(float y){return uTw.x*smoothstep(8.,38.,y)+uTw.y*smoothstep(41.,51.,y);}
+vec3 turn(vec3 d,float a){float c=cos(a),s=sin(a);return vec3(d.x*c+d.z*s,d.y,d.z*c-d.x*s);}
+uniform vec2 uNk; // nod and tilt of the head
+float nk(float y){return smoothstep(41.5,50.5,y);}
+vec3 nodI(vec3 d,float k){float a=uNk.x*k,b=uNk.y*k,ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);float x=cb*d.x+sb*d.y,y=cb*d.y-sb*d.x;return vec3(x,ca*y+sa*d.z,ca*d.z-sa*y);}
+vec3 nodF(vec3 d,float k){float a=uNk.x*k,b=uNk.y*k,ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);float y=ca*d.y-sa*d.z,z=sa*d.y+ca*d.z;return vec3(cb*d.x-sb*y,sb*d.x+cb*y,z);}
+vec3 untw(vec3 p){vec3 q=turn(p+vec3(0,0,1),-phi(p.y))-vec3(0,0,1);if(q.y<30.||abs(uNk.x)+abs(uNk.y)<1e-4)return q;const vec3 C=vec3(0,44.5,-1);vec3 d=q-C;
+ vec3 h=C+nodI(d,1.);if(h.y>=50.5&&length(h-vec3(0,57,.5))<16.)return h;if(q.y<=41.5)return q;
+ float a=0.,b=1.;for(int i=0;i<6;i++){float k=(a+b)*.5;if(nk(C.y+nodI(d,k).y)>k)a=k;else b=k;}return C+nodI(d,(a+b)*.5);}
+vec3 dirO(vec3 d,float y){return turn(nodF(d,nk(y)),phi(y));}vec3 dirI(vec3 d,float y){return nodI(turn(d,-phi(y)),nk(y));}
+`;
+export const INV=[48,54,40];
+// one slice of the lookup from posed space to rest space, drawn once per frame
+export const invFS=`#version 300 es
+precision highp float;precision highp sampler3D;uniform sampler3D uU;uniform float uZ;layout(location=0)out vec4 o;const vec3 VO=vec3(-24.3,1.4,-14.2);
+${posture}
+vec3 disp(vec3 q){return texture(uU,((q-VO)/2.7+.5)/vec3(19,26,12)).xyz;}
+void main(){vec3 p=vec3(-33.6,0.,-28.)+vec3(gl_FragCoord.xy,uZ+.5)*1.4;vec3 q=untw(p);q=q-disp(q-disp(q-disp(q-disp(q))));o=vec4(q-p,1.);}`;
 export const sceneFS=(d='')=>`#version 300 es
 ${d}
 precision highp float;precision highp int;precision highp sampler3D;precision highp usampler3D;
@@ -46,23 +66,19 @@ ${common}
 const vec3 VO=vec3(-24.3,1.4,-14.2),VS=vec3(48.6,66.6,29.7);
 const float IOR=1.37;
 const vec3 BLOOD=vec3(.115,.0035,.0045);
-uniform vec2 uTw;float gy; // turn of the chest and of the head about the spine
-float phi(float y){return uTw.x*smoothstep(8.,38.,y)+uTw.y*smoothstep(41.,51.,y);}
-vec3 turn(vec3 d,float a){float c=cos(a),s=sin(a);return vec3(d.x*c+d.z*s,d.y,d.z*c-d.x*s);}
-uniform vec2 uNk; // nod and tilt of the head
-float nk(float y){return smoothstep(41.5,50.5,y);}
-vec3 nodI(vec3 d,float k){float a=uNk.x*k,b=uNk.y*k,ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);float x=cb*d.x+sb*d.y,y=cb*d.y-sb*d.x;return vec3(x,ca*y+sa*d.z,ca*d.z-sa*y);}
-vec3 nodF(vec3 d,float k){float a=uNk.x*k,b=uNk.y*k,ca=cos(a),sa=sin(a),cb=cos(b),sb=sin(b);float y=ca*d.y-sa*d.z,z=sa*d.y+ca*d.z;return vec3(cb*d.x-sb*y,sb*d.x+cb*y,z);}
-vec3 untw(vec3 p){vec3 q=turn(p+vec3(0,0,1),-phi(p.y))-vec3(0,0,1);if(q.y<30.||abs(uNk.x)+abs(uNk.y)<1e-4)return q;const vec3 C=vec3(0,44.5,-1);vec3 d=q-C;
- vec3 h=C+nodI(d,1.);if(h.y>=50.5&&length(h-vec3(0,57,.5))<16.)return h;if(q.y<=41.5)return q;
- float a=0.,b=1.;for(int i=0;i<6;i++){float k=(a+b)*.5;if(nk(C.y+nodI(d,k).y)>k)a=k;else b=k;}return C+nodI(d,(a+b)*.5);}
-vec3 dirO(vec3 d,float y){return turn(nodF(d,nk(y)),phi(y));}vec3 dirI(vec3 d,float y){return nodI(turn(d,-phi(y)),nk(y));}
+${posture}
+float gy=30.;uniform highp sampler3D uInv;uniform vec3 uLt,uLh; // the posed body looked up, and the key light as the chest and the head see it
+const vec3 IO=vec3(-33.6,0.,-28.),IS=vec3(67.2,75.6,56.);
 float dec(float a){return (a*255.-128.)*(1.2/127.);}
 float bx(vec3 p,vec3 lo,vec3 hi){vec3 q=max(lo-p,p-hi);return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
 vec3 disp(vec3 q){return texture(uU,((q-VO)/2.7+.5)/vec3(19,26,12)).xyz;}
 // deformed position -> rest position. vd>0 means we are inside a temporary cavity
 vec3 warp(vec3 q,int i,out float vd){vd=-9.;
- if(uMoving==1){q=q-disp(q-disp(q-disp(q)));}
+ 
+#ifdef MULTI
+ if(i>0&&uMoving==1)q=q-disp(q-disp(q));
+#endif
+ 
  for(int c=0;c<uNC;c++){if(uCp[c]!=i)continue;
   vec3 r=q-uCa[c].xyz;float s=dot(r,uCd[c].xyz)/uCa[c].w;if(s<-.12||s>1.12)continue;
   vec4 k=texture(uCav,vec2(s*(63./64.)+.5/64.,(float(c)+.5)/4.));if(k.w<.01)continue;
@@ -98,7 +114,7 @@ float strap(vec3 r,float g){if(r.y>57.||r.y<43.)return 9.;vec3 q=vec3(abs(r.x),r
 int ak;float wear(vec3 r,int id,float g){ak=0;float d=1e3;
  if(uVest>0&&id==uVPc){vec3 c=(r-vec3(-21,4,-19.5))/(vec3(94,86,89)*.45);vec3 o=max(max(-c,c-1.),0.)*vec3(42.3,38.7,40.05);float O=length(o);
   if(O>.6)d=O+.5;else{vec2 t=(texture(uV,c).rg*255.-127.5)/42.;d=t.x;ak=1;if(uVest==2&&t.y<d){d=t.y;ak=2;}d=d*.9+O;}}
- if(uHelm>0&&id==uHPc&&r.y>42.){float h=helm(r);if(h<d){d=h;ak=3;}h=strap(r,g);if(h<d){d=h;ak=4;}}
+ if(uHelm>0&&id==uHPc&&r.y>42.){float far=length(r-vec3(0,57.,.5))-15.;if(far>1.)return min(d,far+1.);float h=helm(r);if(h<d){d=h;ak=3;}h=strap(r,g);if(h<d){d=h;ak=4;}}
  if(d<1.6)for(int i=0;i<uNH;i++){if(uHo[i].w<=0.)continue;vec3 k=r-uHo[i].xyz;float t=dot(k,uHd[i].xyz);if(abs(t)>4.)continue;float l=length(k-uHd[i].xyz*t);d=max(d,uHo[i].w*(1.+.5*(vn(k*5.+float(i)*7.)-.5))-l);}
  return d;}
 #endif
@@ -119,9 +135,9 @@ float metal(vec3 p){float d=1e3;for(int i=0;i<uNB;i++)d=min(d,cap(p,i));
 vec2 map(vec3 p,out vec3 r,out int id){vec2 best=vec2(1e3);r=p;id=0;
  
 #ifdef MULTI
- for(int i=0;i<uNP;i++){vec3 q=i==0?untw(p):(uPI[i]*vec4(p,1)).xyz;
+ for(int i=0;i<uNP;i++){vec3 q=i==0?p+texture(uInv,(p-IO)/IS).xyz:(uPI[i]*vec4(p,1)).xyz;
 #else
- {const int i=0;vec3 q=untw(p);
+ {const int i=0;vec3 q=p+texture(uInv,(p-IO)/IS).xyz;
 #endif
 
   float b=bx(q,uPlo[i]-1.,uPhi[i]+1.);vec2 g;vec3 k=q;float ar=1e3;
@@ -287,12 +303,10 @@ vec3 shadeIn(vec3 p,vec3 r,int id,vec3 rd,bool wetSurf){gy=r.y;
 void main(){
  vec2 q=((gl_FragCoord.xy+uJ)/uRes*2.-1.)*vec2(uRes.x/uRes.y,1.)*uTan;
  vec3 rd=normalize(uX*q.x+uY*q.y-uZ),ro=uRo,p=ro;vec3 T=vec3(1),col=vec3(0);bool in_=false,done=false;vec3 first=vec3(0);bool got=false;vec3 so=uRo;int bounce=0,kd=0,hi=0;vec3 hr=vec3(0);float tr=0.;bool miss=false;
-#ifndef METAL
 #ifndef MULTI
- {vec3 a=(uPlo[0]-2.-ro)/rd,b=(uPhi[0]+2.-ro)/rd,mi=min(a,b),ma=max(a,b);float t0=max(mi.x,max(mi.y,mi.z)),t1=min(ma.x,min(ma.y,ma.z));
+ if(uNB==0&&uBl==0){vec3 a=(uPlo[0]-2.-ro)/rd,b=(uPhi[0]+2.-ro)/rd,mi=min(a,b),ma=max(a,b);float t0=max(mi.x,max(mi.y,mi.z)),t1=min(ma.x,min(ma.y,ma.z));
   vec3 a2=(vec3(-17.9,0,-11.9)-ro)/rd,b2=(vec3(17.9,3.3,11.9)-ro)/rd,m2=min(a2,b2),M2=max(a2,b2);float s0=max(m2.x,max(m2.y,m2.z)),s1=min(M2.x,min(M2.y,M2.z));
   bool hB=t1>max(t0,0.),hP=s1>max(s0,0.);if(uNC==0||hB||hP){if(!hB&&!hP)miss=true;else if(uNC==0)p+=rd*max(0.,min(hB?t0:1e5,hP?s0:1e5));}}
-#endif
 #endif
 
  for(int i=0;i<uSteps&&!miss;i++){
@@ -340,7 +354,7 @@ void main(){
     if(dot(x,x)<.1){rd=reflect(rd,-n);p+=rd*.09-n*.03;}
     else{float F=.0245+.9755*pow(1.-sat(dot(x,n)),5.);T*=1.-F*.9;rd=x;in_=false;p+=rd*.07;so=p;}
     bounce++;continue;}
-   vec3 rc=(r-VO)/VS;vec4 S=texture(uS,rc);float lung=S.b*uShow.y;vec3 Lr=id==0?dirI(uL,r.y):uL,L2=id==0?dirI(vec3(.92,.29,-.5),r.y):vec3(.92,.29,-.5);
+   vec3 rc=(r-VO)/VS;vec4 S=texture(uS,rc);float lung=S.b*uShow.y;vec3 Lr=id==0?mix(uLt,uLh,smoothstep(42.,50.,r.y)):uL,L2=vec3(.92,.29,-.5);
    float mx=(S.r+S.g>.02)?.42:lung>.02?.75:1.5;
    float s=clamp(min(min(m.y,me)*(uMoving+uNC>0?.86:.93),max(-m.x*.95,.06)),.05,mx);
    float dep=max(-m.x,0.);
