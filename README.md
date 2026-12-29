@@ -10,7 +10,7 @@ A ballistic gel torso you can shoot, slice, stab, hit, blast or melt in the brow
 
 - **Rendering** ([`public/shaders.js`](public/shaders.js)): one WebGL 2 fragment shader traces rays through signed-distance volumes. Light refracts at the gel surface, is absorbed and scattered by thickness, and casts a tinted shadow.
 - **Physics** ([`public/sim.js`](public/sim.js)): drag-based ballistics, a temporary cavity that opens and collapses, Voronoi bone fracture, a damped elastic lattice for the gel, rigid bodies for pieces that are cut free, and blood that spurts, runs and pools.
-- **Vitals** (also in `sim.js`): the torso breathes and has a pulse. Blood loss and damage to the heart, brain and lungs take it from Alive to Fading, Unconscious and Dead. A hit to the heart puts it out of rhythm: pressure collapses within seconds, while a heavy blow to the chest can stun the heart and let it recover. Untick Alive in the settings for a plain dummy.
+- **Vitals** (also in `sim.js`): the torso breathes and has a pulse. Blood loss and damage to the heart, brain and lungs take it from Alive to Fading, Unconscious and Dead. A hit to the heart puts it out of rhythm: pressure collapses within seconds, while a heavy blow to the chest can stun the heart and let it recover. After an arrest it passes out in about 9 seconds. Death follows after 20 seconds, or after 4 minutes if you choose that in the settings. Untick Alive in the settings for a plain dummy.
 - **App** ([`public/app.js`](public/app.js)): camera, tools, slow-motion timing, readout, sound and automatic resolution scaling.
 
 There is no build step and there are no dependencies.
@@ -37,19 +37,26 @@ Average depth in plain gel, with bones and organs left out:
 
 | Round | Energy | Depth | Widest cavity |
 |---|---|---|---|
-| .22 LR | 168 J | 38 cm | 3.2 cm |
+| .22 LR | 152 J | 37 cm | 4.7 cm |
 | 9 mm +P hollow point | 563 J | 30 cm | 10.6 cm |
 | .45 ACP hollow point | 523 J | 32 cm | 9.3 cm |
 | .44 Magnum hollow point | 1,442 J | 49 cm | 12.0 cm |
-| 5.56 mm | 1,730 J | 36 cm | 13.9 cm |
-| 7.62 x 39 mm | 2,045 J | 89 cm | 13.4 cm |
-| .308 Winchester | 3,352 J | over 1 m | 16.4 cm |
-| .50 BMG | 16,634 J | over 1.5 m | 24.1 cm |
+| 5.56 mm | 1,730 J | 38 cm | 13.9 cm |
+| 7.62 x 39 mm | 2,045 J | 72 cm | 12.1 cm |
+| .308 Winchester | 3,352 J | 66 cm | 15.2 cm |
+| .50 BMG | 16,634 J | over 1.5 m | 25.0 cm |
 | 12 ga birdshot, 40 pellets shown | 249 J | 10 cm | 1.9 cm per pellet |
 | 12 ga 00 buckshot, 9 pellets | 2,520 J | 40 cm | 4.3 cm per pellet |
 | 12 ga slug | 2,962 J | 36 cm | 13.0 cm |
 
-The 9 mm, 5.56 mm, slug and 00 buckshot constants were tuned to land near published 10% gelatin results. The .45, .44, 7.62 x 39 mm and birdshot rows were only compared loosely with the few figures found. The .22, .308 and .50 rows are estimates that have not been checked against tests. A real birdshot shell holds several hundred pellets, so its energy here is only a fraction of the real load.
+What these were checked against:
+
+- **9 mm, 5.56 mm, slug and 00 buckshot:** tuned to land near published 10% gelatin results.
+- **.22 LR, 7.62 x 39 mm and .308:** follow the [Letterman wound profiles](https://apps.dtic.mil/sti/pdfs/ADA181087.pdf). The .22 turns over once and carries on base first, stopping near 36.5 cm ([Hollerman 1990](https://wrrb.ca/sites/default/files/Hollermann%201990.pdf)). The Soviet 7.62 x 39 mm goes 25 to 27 cm before it tumbles, so it often leaves a torso without much damage. The 7.62 NATO goes 15 to 18 cm. Total depth and cavity width for the two rifle rounds are estimates.
+- **.45, .44 and birdshot:** compared only loosely with the few figures found.
+- **.50 BMG:** an estimate that has not been checked. The one gelatin test found only says it left a 16 inch block.
+
+A real birdshot shell holds several hundred pellets, so its energy here is only a fraction of the real load.
 
 This is a simplified real-time model, not test data. Don't use it to choose ammunition or to judge injuries.
 

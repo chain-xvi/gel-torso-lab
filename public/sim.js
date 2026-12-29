@@ -16,17 +16,17 @@ const JT=new Float32Array(32768*3);for(let i=0;i<32768;i++){JT[i*3]=hash(i&31,i>
 function crack(x,y,z){const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z);let d1=9,d2=9;for(let c=-1;c<2;c++)for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const q=((i+a&31)+((j+b&31)<<5)+((k+c&31)<<10))*3,u=i+a+JT[q]-x,v=j+b+JT[q+1]-y,w=k+c+JT[q+2]-z,d=u*u+v*v+w*w;if(d<d1){d2=d1;d1=d}else if(d<d2)d2=d}return Math.sqrt(d2)-Math.sqrt(d1)}
 const dec=a=>(a-128)*(1.2/127),enc=d=>clamp(Math.round(d*(127/1.2))+128,0,255);
 
-// m kg, v m/s, r and hl cm (radius, half length), cd drag, ex expansion, yaw cm travelled before tumbling,
+// m kg, v m/s, r and hl cm (radius, half length), cd drag, ex expansion, yaw cm travelled before tumbling, yl cm it takes to turn side-on,
 // flip: goes on base-first after tumbling, frag: breaks up, Y strength of the gel it feels, k cavity size, n pellets, rip extra tearing
 export const AMMO={
- '22lr':{name:'.22 LR',m:.0026,v:360,r:.285,hl:.35,cd:.35,ex:1,metal:2,k:.62,Y:8e6},
+ '22lr':{name:'.22 LR',m:.0026,v:342,r:.285,hl:.5,cd:.25,ex:1,yaw:9,yl:5,ya:1.6,flip:.40,metal:2,k:.62,Y:1e6},
  pistol:{name:'9 mm +P hollow point',m:.008,v:375,r:.45,hl:.42,cd:.70,ex:1.6,metal:1,k:.72,Y:2e5},
  '45acp':{name:'.45 ACP hollow point',m:.0149,v:265,r:.573,hl:.45,cd:.60,ex:1.55,metal:1,k:.74,Y:5e5},
  '44mag':{name:'.44 Magnum hollow point',m:.0156,v:430,r:.545,hl:.55,cd:.52,ex:1.6,metal:1,k:.68,Y:6e5},
- rifle:{name:'5.56 mm rifle',m:.004,v:930,r:.285,hl:.85,cd:.10,ex:1,yaw:8,frag:1,metal:1,k:.50},
- '762x39':{name:'7.62 x 39 mm (AK)',m:.008,v:715,r:.395,hl:1.0,cd:.09,ex:1,yaw:9,flip:.36,metal:1,k:.46},
- '308':{name:'.308 Winchester',m:.0095,v:840,r:.391,hl:1.25,cd:.09,ex:1,yaw:14,flip:.42,metal:1,k:.48},
- '50bmg':{name:'.50 BMG',m:.042,v:890,r:.65,hl:2.4,cd:.10,ex:1,yaw:11,flip:.30,metal:1,k:.50,cap:12.5,rip:.17},
+ rifle:{name:'5.56 mm rifle',m:.004,v:930,r:.285,hl:.85,cd:.10,ex:1,yaw:9.5,frag:1,metal:1,k:.50},
+ '762x39':{name:'7.62 x 39 mm (AK)',m:.008,v:715,r:.395,hl:1.0,cd:.09,ex:1,yaw:26,yl:8,flip:.6,metal:1,k:.46},
+ '308':{name:'.308 Winchester',m:.0095,v:840,r:.391,hl:1.25,cd:.09,ex:1,yaw:16.5,yl:10,flip:.75,metal:1,k:.48},
+ '50bmg':{name:'.50 BMG',m:.042,v:890,r:.65,hl:2.4,cd:.10,ex:1,yaw:15,yl:10,flip:.35,metal:1,k:.50,cap:12.5,rip:.17},
  slug:{name:'12 ga slug',m:.028,v:460,r:.93,hl:.5,cd:.58,ex:1.37,metal:2,k:.44,Y:9e5},
  buck:{name:'12 ga 00 buckshot',m:.0035,v:400,r:.42,hl:0,cd:.47,ex:1,metal:2,k:.55,Y:1.5e6,n:9,sp:.045},
  bird:{name:'12 ga birdshot, no. 7.5',m:.000082,v:390,r:.12,hl:0,cd:.45,ex:1,metal:2,k:.9,Y:2e6,n:40,sp:.075}};
@@ -187,9 +187,9 @@ export class Sim{
   v.rh=v.dead?'flat':v.heart>.22?'vf':v.heart>.03||v.stun>0?'vt':'sinus';
   if(v.hp&&!this.dry&&v.bleed<46&&this.vol>1200){v.bt=(v.bt||0)+dt;while(v.bt>.12){v.bt-=.12;v.bleed++;const s=1+v.bleed*.10;this.stain([v.hp[0]+gauss()*s,v.hp[1]-v.bleed*.07+gauss()*s*.8,v.hp[2]+gauss()*s*.7],rnd(1.1,2.3),0,.62,.6);this.vol-=14}}v.flinch*=Math.exp(-dt*.9);
   const ox=1-ss(.18,.6,v.lung),want=v.severed||v.brain>.10?0:clamp((v.P-34)/36,0,1)*(.35+.65*ox)*(1-clamp(v.brain*7,0,1))*(v.trauma>.3?0:1);
-  v.con+=clamp(want-v.con,-dt*(v.severed||v.brain>.10||v.trauma>.3?5:.17),dt*.13);v.con=clamp(v.con,0,1);
+  v.con+=clamp(want-v.con,-dt*(v.severed||v.brain>.10||v.trauma>.3?5:.088),dt*.10);v.con=clamp(v.con,0,1);
   const gone=v.severed||v.brain>.10;v.anoxia=gone||v.P<30||v.lung>.8?v.anoxia+dt:Math.max(0,v.anoxia-dt*.5);
-  if(!v.dead&&v.anoxia>(gone?2.2:9)){v.dead=true;v.cause=v.severed?'head severed':v.brain>.10?'brain destroyed':v.heart>.03?v.hk=='shot'?'shot through the heart':v.hk=='knife'?'stabbed in the heart':'heart destroyed':v.lung>.8?'lungs destroyed':'blood loss';this.ev.push(['flat'])}
+  if(!v.dead&&v.anoxia>(gone?2.2:this.real?240:20)){v.dead=true;v.cause=v.severed?'head severed':v.brain>.10?'brain destroyed':v.heart>.03?v.hk=='shot'?'shot through the heart':v.hk=='knife'?'stabbed in the heart':'heart destroyed':v.lung>.8?'lungs destroyed':'blood loss';this.ev.push(['flat'])}
   const rate=v.dead?0:v.con<.22?8:v.con<.78?27:15;v.br+=rate/60*dt;v.amp=(v.amp??1)+((v.dead?0:v.con<.22?.55:v.con<.78?.75:1)-(v.amp??1))*(1-Math.exp(-dt*1.2));
   v.droop+=((v.con<.22||v.dead?1:v.con<.78?.28*(1-v.con)/.5:0)-v.droop)*(1-Math.exp(-dt*(v.con<.22?1.7:.8)));v.sway+=dt*(v.dead?0:1)}
  // breathing, pulse and head carriage, laid over the elastic motion of the torso
@@ -219,7 +219,7 @@ export class Sim{
   const m=res.filter(Boolean);if(!m.length)return;const E=m.reduce((x,r)=>x+r.E0,0);this.last={name:a.name,v0:Math.round(a.v),E,m,n};this.ev.push(['shot',kind]);return m[0]}
  track(a,hit,dW,s){const i=hit.i;let d=V.norm(this.dirLocal(i,dW)),p=V.add(hit.p,d,-.3),v=a.v;const ds=.4,P=[],bone0=0;let t=0,dep=0,inn=false,ex=1,yaw=0,left=0,bones=[],ent=null,exit=null,E=.5*a.m*v*v;const E0=E,Ar=PI*(a.r/100)**2;let gap=0,hitB=0,dep0=0;
   for(let k=0;k<420;k++){const g=this.sG(p),q=this.ix(p),mine=q>=0&&this.L[q]==i,B=mine&&this.A[q*4]<128,G=mine&&g<0;let F=0;
-   if(G||B){gap=0;if(!ent){ent=p}dep+=ds;ex=Math.min(a.ex,ex+(a.ex-1)*ds/2.2+(B?.1:0));if(B&&a.yaw&&!hitB){hitB=1;dep0=Math.min(4,Math.max(0,a.yaw-dep))}if(a.yaw){const y=(dep-a.yaw+dep0)/5;yaw=a.flip?(y<1?clamp(y,0,1):Math.max(a.flip,1-(y-1)/2.4)):Math.max(yaw,clamp(y,0,1))}const lung=this.S0[(((q%NX)>>1)+SX*(((q/NX|0)%NY>>1)+SY*((q/XY|0)>>1)))*4+2]>128&&!B?.38:1;const A=lung*(a.yaw?Ar*(1+yaw*3.4):Ar*ex*ex),cd=a.yaw?a.cd+yaw*.62:a.cd;F=.5*1040*cd*A*v*v+(B?3.2e7:(a.Y||9e5))*A;
+   if(G||B){gap=0;if(!ent){ent=p}dep+=ds;ex=Math.min(a.ex,ex+(a.ex-1)*ds/2.2+(B?.1:0));if(B&&a.yaw&&!hitB){hitB=1;dep0=Math.min(4,Math.max(0,a.yaw-dep))}if(a.yaw){const y=(dep-a.yaw+dep0)/(a.yl||5);yaw=a.flip?(y<1?clamp(y,0,1):Math.max(a.flip,1-(y-1)/2.4)):Math.max(yaw,clamp(y,0,1))}const lung=this.S0[(((q%NX)>>1)+SX*(((q/NX|0)%NY>>1)+SY*((q/XY|0)>>1)))*4+2]>128&&!B?.38:1;const A=lung*(a.yaw?Ar*(1+yaw*(a.ya||3.4)):Ar*ex*ex),cd=a.yaw?a.cd+yaw*.62:a.cd;F=.5*1040*cd*A*v*v+(B?3.2e7:(a.Y||9e5))*A;
      if(B){d=jit(d,a.m<.005?.05:.022);if(!bones.length||P.length-bones[bones.length-1]>2)bones.push(P.length)}else d=jit(d,.003+.006*yaw)}
    else if(ent){gap+=ds;if(!exit&&gap>.7)exit=V.add(p,d,-gap)}
    const dE=F*ds/100;P.push({p,d,v,t,dE:dE/ds,B,G:G||B});E-=dE;t+=ds/100/Math.max(v,30);if(E<.5*a.m*32*32){break}v=Math.sqrt(2*E/a.m);p=V.add(p,d,ds);if(ent&&gap>14)break;if(!ent&&k>30)return null}
