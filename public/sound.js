@@ -1,0 +1,52 @@
+// Every sound is worked out from scratch as a waveform the first time it is needed, then played through a room.
+const TAU=Math.PI*2,rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a),noise=()=>Math.random()*2-1;
+const buf=(s,sr)=>new Float32Array(Math.ceil(s*sr));
+// noise through a resonant band whose centre and width move with time
+function band(o,sr,t0,len,f,q,env,g){let l=0,b=0;const n=Math.floor(len*sr),i0=Math.floor(t0*sr);for(let i=0;i<n&&i0+i<o.length;i++){const t=i/sr,F=2*Math.sin(Math.PI*Math.min(.24,f(t)/sr)),h=noise()-l-b/q;b+=F*h;l+=F*b;if(i0+i>=0)o[i0+i]+=b*env(t)*g}}
+function low(o,sr,t0,len,f,env,g){let a=0,b=0;const n=Math.floor(len*sr),i0=Math.floor(t0*sr);for(let i=0;i<n&&i0+i<o.length;i++){const t=i/sr,k=1-Math.exp(-TAU*Math.min(f(t),sr*.45)/sr);a+=k*(noise()-a);b+=k*(a-b);o[i0+i]+=b*env(t)*g}}
+function tone(o,sr,t0,len,f,env,g,ph=0){let p=ph;const n=Math.floor(len*sr),i0=Math.floor(t0*sr);for(let i=0;i<n&&i0+i<o.length;i++){const t=i/sr;p+=TAU*f(t)/sr;o[i0+i]+=Math.sin(p)*env(t)*g}}
+const ex=(T,A=.0006)=>t=>Math.min(1,t/A)*Math.exp(-t/T);
+// a struck object: a handful of ringing modes
+function ring(o,sr,t0,modes,T,g){for(const[f,a,k=1]of modes)tone(o,sr,t0,T*k*6,()=>f,ex(T*k,.0002),a*g,rnd(TAU))}
+// shock front: a jump, then a fall below ambient pressure and back
+function blastWave(o,sr,t0,T,g){const n=Math.floor(T*9*sr),i0=Math.floor(t0*sr);for(let i=0;i<n&&i0+i<o.length;i++){const x=i/sr/T;o[i0+i]+=(1-x)*Math.exp(-x)*g}}
+function wet(o,sr,t0,len,n,g){for(let k=0;k<n;k++){const t=t0+len*Math.pow(Math.random(),1.5),f=rnd(260,1500);band(o,sr,t,rnd(.004,.016),x=>f*(1+x*rnd(10,50)),rnd(1.5,5),ex(rnd(.002,.006),.001),g*rnd(.3,1))}}
+function clicks(o,sr,t0,len,n,g){for(let k=0;k<n;k++){const t=t0+len*Math.random(),f=rnd(900,3200);ring(o,sr,t,[[f,1],[f*rnd(1.5,1.9),.5],[f*2.7,.25]],rnd(.0015,.005),g*rnd(.35,1));band(o,sr,t,.006,()=>f*1.6,1.2,ex(.0012),g*.8)}}
+function finish(o,peak,drive=1){let m=0;for(let i=0;i<o.length;i++){o[i]=Math.tanh(o[i]*drive);m=Math.max(m,Math.abs(o[i]))}const k=peak/(m||1),e=Math.min(400,o.length);for(let i=0;i<o.length;i++)o[i]*=k*(i>o.length-e?(o.length-i)/e:1);return o}
+export function bake(kind,a,sr){let o;const z=a||{};
+ switch(kind){
+ case'gun':{ // x: 0 for a .22, 1 for a .50
+  const x=z.x,o2=o=buf(.55+.75*x,sr);if(z.v>345)band(o2,sr,0,.012,()=>5200-1800*x,.7,ex(.0016+.001*x,.0001),1.1);
+  blastWave(o2,sr,.0004,.00028+.0022*x*x+.0004*x,2.6);blastWave(o2,sr,.0021+.002*x,.0004+.003*x*x,-.7);
+  low(o2,sr,.0003,.5+.6*x,t=>7500*Math.exp(-t/(.018+.045*x))+260+500*x,ex(.020+.080*x,.0003),6.5+1.5*x);band(o2,sr,.0005,.22+.2*x,t=>(1500-900*x)*Math.exp(-t*2.2)+180,.75,ex(.017+.045*x,.0004),2.2);low(o2,sr,.004,.55+.7*x,t=>1100*Math.exp(-t/(.05+.1*x))+170-60*x,ex(.045+.16*x,.003),2.4+5*x);
+  tone(o2,sr,.001,.5+.7*x,t=>(125-72*x)*Math.exp(-t*5)+34,ex(.035+.16*x,.002),.12+.95*x*x);
+  if(z.auto){clicks(o2,sr,.038+.01*x,.004,2,.10);ring(o2,sr,.062,[[1750,.05],[3300,.04],[5200,.03]],.006,.7)}return finish(o2,1,1.25)}
+ case'boom':o=buf(1.6,sr);blastWave(o,sr,0,.0022,3);low(o,sr,.0003,1.5,t=>6500*Math.exp(-t/.07)+130,ex(.16,.0004),7);tone(o,sr,.001,1.2,t=>62*Math.exp(-t*3)+26,ex(.24,.002),1.8);low(o,sr,.03,1.4,()=>240,ex(.3,.02),6);return finish(o,1,1.4);
+ case'flesh':{const e=z.x??.5;o=buf(.42,sr);low(o,sr,0,.12,t=>1700*Math.exp(-t/.012)+320,ex(.010+.012*e,.0008),4.5);tone(o,sr,0,.25,t=>(150-45*e)*Math.exp(-t*7)+42,ex(.028+.045*e,.0015),1+.8*e);wet(o,sr,.006,.13+.12*e,10+22*e|0,1.5);return finish(o,.8,1.1)}
+ case'bone':o=buf(.25,sr);clicks(o,sr,0,.03+.05*(z.x??.5),4+8*(z.x??.5)|0,.8);low(o,sr,0,.06,()=>900,ex(.009),1.4);return finish(o,.7);
+ case'soft':{const e=z.x??.5;o=buf(.35,sr);low(o,sr,0,.09,t=>2600*Math.exp(-t/.006)+420,ex(.009+.008*e,.0005),5);tone(o,sr,0,.22,t=>(118-30*e)*Math.exp(-t*6)+40,ex(.035+.03*e,.001),1.5);band(o,sr,.002,.05,()=>2300,1,ex(.007),.7);return finish(o,.85,1.2)}
+ case'plate':o=buf(.5,sr);ring(o,sr,0,[[1130,.8],[1870,.7],[2790,.55],[4210,.4],[6050,.25]],.011,1);band(o,sr,0,.05,()=>4300,.8,ex(.006,.0002),2);clicks(o,sr,.004,.05,9,.22);tone(o,sr,0,.2,()=>84,ex(.03,.001),.9);return finish(o,.9,1.2);
+ case'helmet':o=buf(.45,sr);ring(o,sr,0,[[395,1],[742,.75],[1210,.6],[1980,.4],[3150,.2]],.020,1);band(o,sr,0,.03,()=>3000,.8,ex(.004,.0002),1.6);tone(o,sr,0,.2,()=>118,ex(.03,.001),.7);return finish(o,.9,1.1);
+ case'metal':o=buf(.9,sr);ring(o,sr,0,[[612,.6,1.5],[1489,.8],[2571,.6,.8],[3960,.45,.6],[5630,.3,.5]],.065,1);band(o,sr,0,.02,()=>3500,.8,ex(.003,.0002),1);return finish(o,.6);
+ case'case':{o=buf(1.3,sr);let t=.02,g=1;const big=z.x>.45,base=big?2650:3700;for(let k=0;k<5;k++){const d=rnd(.94,1.06);ring(o,sr,t,[[base*d,.5],[base*1.63*d,.7,.8],[base*2.41*d,.5,.6],[base*3.3*d,.25,.4]],.020+.012*(big?1:0),g);band(o,sr,t,.006,()=>5200,1,ex(.001),g*.5);t+=.20*Math.pow(.66,k)*rnd(.85,1.2)+.02;g*=rnd(.45,.7)}return finish(o,.5)}
+ case'hull':o=buf(.8,sr);{let t=.02,g=1;for(let k=0;k<4;k++){ring(o,sr,t,[[920,.7],[1640,.5],[2900,.2]],.006,g);low(o,sr,t,.02,()=>1800,ex(.004),g*2);t+=.17*Math.pow(.62,k)+.02;g*=.5}}return finish(o,.45);
+ case'swing':o=buf(.32,sr);band(o,sr,0,.32,t=>380+1500*Math.sin(Math.PI*Math.min(1,t/.27))**2,1.6,t=>Math.sin(Math.PI*Math.min(1,t/.3))**3,1);return finish(o,.45);
+ case'slice':o=buf(.5,sr);band(o,sr,0,.22,t=>3100-6500*t,1.3,t=>Math.min(1,t/.008)*Math.exp(-t/.06),1.3);low(o,sr,.004,.16,()=>700,ex(.035,.002),3);wet(o,sr,.02,.30,34,1.5);return finish(o,.75);
+ case'stab':o=buf(.4,sr);low(o,sr,0,.06,t=>2400*Math.exp(-t/.01)+500,ex(.010),4);tone(o,sr,0,.12,()=>92,ex(.022,.001),1);wet(o,sr,.012,.20,24,1.6);return finish(o,.7);
+ case'drip':{o=buf(.12,sr);const f=rnd(620,1150);tone(o,sr,.002,.06,t=>f*(1+t*rnd(7,13)),ex(.010,.0008),1);low(o,sr,0,.02,()=>2600,ex(.0025),1.2);return finish(o,.5)}
+ case'in':{const L=z.len||1.1,h=z.x||0;o=buf(L,sr);const e=t=>Math.sin(Math.PI*Math.pow(t/L,.8))**1.4;band(o,sr,0,L,t=>1500+700*t/L+500*h,1.1,e,1);band(o,sr,0,L,()=>3300,1.4,e,.45);if(h>.3)band(o,sr,0,L,()=>620,3.5,e,.5*h);return finish(o,.5)}
+ case'out':{const L=z.len||1.3,h=z.x||0;o=buf(L,sr);const e=t=>Math.min(1,t/.05)*Math.pow(1-t/L,1.3);band(o,sr,0,L,t=>980-330*t/L+250*h,1.2,e,1);band(o,sr,0,L,()=>2100,1.2,e,.35);if(h>.3)band(o,sr,0,L,t=>440-90*t/L,4,t=>e(t)*(.7+.3*Math.sin(t*TAU*23)),.8*h);return finish(o,.5)}
+ case'gasp':{const L=.42;o=buf(L,sr);band(o,sr,0,L,t=>1300+2600*t,1,t=>Math.min(1,t/.03)*Math.pow(1-t/L,.7),1.2);band(o,sr,0,L,t=>620+500*t,3,t=>Math.min(1,t/.03)*(1-t/L),.8);return finish(o,.6)}
+ case'fire':o=buf(1.2,sr);low(o,sr,0,1.2,()=>620,t=>.8+.2*Math.sin(t*31),2.5);band(o,sr,0,1.2,()=>2600,.7,()=>1,.35);return finish(o,.5)}
+}
+// a bare concrete room: a few hard early echoes, then a tail that loses its top end
+export function room(sr){const L=Math.floor(1.5*sr),c=[new Float32Array(L),new Float32Array(L)];c.forEach((o,k)=>{for(const[t,g]of[[.011,.5],[.017,.42],[.026,.38],[.034,.30],[.047,.26],[.061,.2],[.079,.16]])o[Math.floor((t+k*.0013*(1+t*20))*sr)]+=g*(k?-1:1)*.9;let a=0;for(let i=Math.floor(.02*sr);i<L;i++){const t=i/sr,f=1-Math.exp(-TAU*(4800*Math.exp(-t*3.2)+420)/sr);a+=f*(noise()-a);o[i]+=a*Math.exp(-t/.23)*.16*Math.min(1,(t-.02)/.03)}});return c}
+export class Sound{
+ constructor(){this.on=false;this.b={}}
+ wake(){if(this.ac){if(this.ac.state=='suspended')this.ac.resume();return}try{const c=this.ac=new AudioContext(),out=c.createDynamicsCompressor();out.threshold.value=-9;out.ratio.value=8;out.attack.value=.002;out.release.value=.18;out.connect(c.destination);this.dry=c.createGain();this.dry.connect(out);const r=c.createConvolver(),n=room(c.sampleRate),ir=c.createBuffer(2,n[0].length,c.sampleRate);n.forEach((x,k)=>ir.copyToChannel(x,k));r.normalize=false;r.buffer=ir;this.wet=c.createGain();this.wet.gain.value=.55;this.wet.connect(r).connect(out);if(this.first)this.warm(this.first)}catch(e){this.ac=null}}
+ // bake the common ones ahead, one at a time, while nothing else is happening
+ warm(l){const go=()=>{const q=l.shift();if(!q||!this.ac)return;this.get(q[0],q[1],q[2]||1);setTimeout(go,60)};setTimeout(go,120)}
+ // a few takes of each sound, so repeats don't sound copied
+ get(k,a,n=1){const id=k+(a?JSON.stringify(a):''),l=this.b[id]=this.b[id]||[];if(l.length<n){const d=bake(k,a,this.ac.sampleRate),q=this.ac.createBuffer(1,d.length,this.ac.sampleRate);q.copyToChannel(d,0);l.push(q);return q}return l[Math.random()*l.length|0]}
+ play(k,a,g=1,{rate=1,wet=.35,delay=0,pan=0,n=2,loop=false}={}){if(!this.ac||this.ac.state!='running')return;const c=this.ac,s=c.createBufferSource(),v=c.createGain();s.buffer=this.get(k,a,n);s.playbackRate.value=rate*(loop?1:.97+Math.random()*.06);s.loop=loop;v.gain.value=g;let o=s.connect(v);if(pan&&c.createStereoPanner){const p=c.createStereoPanner();p.pan.value=pan;o=v.connect(p)}o.connect(this.dry);if(wet){const w=c.createGain();w.gain.value=wet;o.connect(w).connect(this.wet)}s.start(c.currentTime+delay);return{s,v}}
+}
