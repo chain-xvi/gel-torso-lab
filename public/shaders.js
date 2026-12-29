@@ -52,7 +52,7 @@ export const invFS=`#version 300 es
 precision highp float;precision highp int;precision highp sampler3D;uniform sampler3D uU,uG;uniform float uZ;layout(location=0)out vec4 o;const vec3 VO=vec3(-24.3,1.4,-14.2);
 ${posture}
 vec3 disp(vec3 q){return texture(uU,((q-VO)/2.7+.5)/vec3(19,26,12)).xyz;}
-void main(){vec3 p=vec3(-33.6,0.,-28.)+vec3(gl_FragCoord.xy,uZ+.5)*1.4;vec3 q=untw(p);q=q-disp(q-disp(q-disp(q-disp(q))));o=vec4(q-p,sh);}`;
+void main(){vec3 p=vec3(-33.6,0.,-28.)+vec3(gl_FragCoord.xy,uZ+.5)*1.4;vec3 q=untw(p);q=q-disp(q-disp(q-disp(q-disp(q))));float a=sh,lo=a,hi=a;if(uNk.w>.05&&p.y>26.){for(int i=0;i<6;i++){vec3 e=vec3(0);e[i/2]=(i&1)==0?1.4:-1.4;untw(p+e);lo=min(lo,sh);hi=max(hi,sh);}}o=vec4(q-p,hi-lo>.45?1.:0.);}`;
 export const sceneFS=(d='')=>`#version 300 es
 ${d}
 precision highp float;precision highp int;precision highp sampler3D;precision highp usampler3D;
@@ -79,9 +79,7 @@ float dec(float a){return (a*255.-128.)*(1.2/127.);}
 float bx(vec3 p,vec3 lo,vec3 hi){vec3 q=max(lo-p,p-hi);return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.);}
 vec3 disp(vec3 q){return texture(uU,((q-VO)/2.7+.5)/vec3(19,26,12)).xyz;}
 // Posed point to rest point. The lookup can't be blended across the gap where the head hangs over the chest, so there it is worked out exactly
-vec3 home(vec3 p){vec3 u=(p-IO)/IS;vec4 a=texture(uInv,u);if(a.w<.01||a.w>.99)return p+a.xyz;
- vec3 e=.5/vec3(48,54,40);vec4 w=vec4(texture(uInv,u+e*vec3(1,1,1)).w,texture(uInv,u+e*vec3(-1,1,-1)).w,texture(uInv,u+e*vec3(1,-1,-1)).w,texture(uInv,u+e*vec3(-1,-1,1)).w);
- if(max(max(w.x,w.y),max(w.z,w.w))-min(min(w.x,w.y),min(w.z,w.w))<.3)return p+a.xyz;vec3 q=untw(p);return q-disp(q-disp(q));}
+vec3 home(vec3 p){vec3 u=(p-IO)/IS;vec4 a=texture(uInv,u);if(a.w<.01)return p+a.xyz;vec3 q=untw(p);return q-disp(q-disp(q));}
 // deformed position -> rest position. vd>0 means we are inside a temporary cavity
 vec3 warp(vec3 q,int i,out float vd){vd=-9.;
  
@@ -184,6 +182,7 @@ vec3 nGel(vec3 p,float e){vec3 r;int i;vec2 k=vec2(1,-1);
 // blood on the skin, millimetres. Unrolled around the spine as in film.js; the second channel says how far out it lies
 uniform highp sampler2D uFm;
 float cell(ivec2 c,float R){vec2 t=texelFetch(uFm,ivec2(c.x&2047,clamp(c.y,0,1023)),0).rg;return abs(t.g*25.5-R)<1.6?t.r:0.;}
+bool damp(vec3 r){float x=r.x,z=r.z+1.;vec2 t=texelFetch(uFm,ivec2(vec2(atan(x,z)/6.2831853+.5,(.8*r.y-.6*length(vec2(x,z))+17.)/70.)*vec2(2048,1024)),0).rg;return t.g>0.;}
 float film(vec3 r){float x=r.x,z=r.z+1.,R=length(vec2(x,z));vec2 q=vec2(atan(x,z)/6.2831853+.5,(.8*r.y-.6*R+17.)/70.)*vec2(2048,1024)-.5,f=fract(q);ivec2 c=ivec2(floor(q));
  return mix(mix(cell(c,R),cell(c+ivec2(1,0),R),f.x),mix(cell(c+ivec2(0,1),R),cell(c+ivec2(1,1),R),f.x),f.y);}
 vec3 rot(vec3 n,int id){return id==0?dirO(n,gr):normalize(n*mat3(uPI[id]));}
@@ -369,7 +368,7 @@ void main(){
      gr=r;vec3 bn=normalize(n-rot(gs+1e-5,id)*1.25+(vec3(vn(r*1.9+3.),vn(r*1.9+11.),vn(r*1.9+19.))-.5)*.30);if(dot(bn,rd)>-.05)bn=normalize(bn-rd*(dot(bn,rd)+.06));float nl=sat(dot(bn,uL)*.75+.25);float thk=smoothstep(.4,.95,st);
      vec3 bc=mix(vec3(.125,.0045,.0035),vec3(.040,.0012,.0015),thk)*(nl*2.7*uKey+back(bn)*.6);vec3 br=reflect(rd,bn);float bf=.035+.965*pow(1.-sat(-dot(bn,rd)),5.);bc+=min(env(br),vec3(5.))*bf*(.55+.45*occ);col+=T*cv*.96*bc;T*=1.-cv*.96;}
     // running blood: thin parts are a clear red, thick parts go dark, and it bulges and shines like a liquid
-    float fh=film(r)*uShow.w;if(fh>.012&&bounce<2){vec3 rn=normalize(id==0?dirI(n,r):mat3(uPI[id])*n);vec3 t1=normalize(cross(rn,abs(rn.y)<.9?vec3(0,1,0):vec3(1,0,0))),t2=cross(rn,t1);const float E=.085;
+    float fh=0.;if(bounce<1&&uShow.w>.5&&damp(r))fh=film(r);if(fh>.012){vec3 rn=normalize(id==0?dirI(n,r):mat3(uPI[id])*n);vec3 t1=normalize(cross(rn,abs(rn.y)<.9?vec3(0,1,0):vec3(1,0,0))),t2=cross(rn,t1);const float E=.085;
      float g1=film(r+t1*E)-film(r-t1*E),g2=film(r+t2*E)-film(r-t2*E);gr=r;vec3 fn=normalize(n-(rot(t1,id)*g1+rot(t2,id)*g2)*1.1);if(dot(fn,rd)>-.05)fn=normalize(fn-rd*(dot(fn,rd)+.06));
      float a=1.-exp(-max(0.,fh-.012)*5.2);vec3 tr=exp(-fh*vec3(1.5,26.,30.)/max(.35,-dot(n,rd)));float nl=sat(dot(fn,uL)*.8+.2);vec3 bc=mix(vec3(.165,.0052,.004),vec3(.050,.0016,.0016),smoothstep(.06,.45,fh))*(nl*2.6*uKey+back(fn)*.55);
      vec3 br=reflect(rd,fn);float bf=.028+.972*pow(1.-sat(-dot(fn,rd)),5.);vec3 sp=min(env(br),vec3(5.))*bf*(.5+.5*occ)*smoothstep(.02,.12,fh);col+=T*(a*bc+sp);T*=(1.-a)*tr*(1.-bf*.8);}
