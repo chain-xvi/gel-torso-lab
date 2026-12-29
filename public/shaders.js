@@ -354,7 +354,7 @@ void main(){
      gy=r.y;vec3 bn=normalize(n-rot(gs+1e-5,id)*1.25+(vec3(vn(r*1.9+3.),vn(r*1.9+11.),vn(r*1.9+19.))-.5)*.30);if(dot(bn,rd)>-.05)bn=normalize(bn-rd*(dot(bn,rd)+.06));float nl=sat(dot(bn,uL)*.75+.25);float thk=smoothstep(.4,.95,st);
      vec3 bc=mix(vec3(.125,.0045,.0035),vec3(.040,.0012,.0015),thk)*(nl*2.7*uKey+back(bn)*.6);vec3 br=reflect(rd,bn);float bf=.035+.965*pow(1.-sat(-dot(bn,rd)),5.);bc+=min(env(br),vec3(5.))*bf*(.55+.45*occ);col+=T*cv*.96*bc;T*=1.-cv*.96;}
     if(ch>0.){col+=T*ch*vec3(.018,.015,.013)*(1.+2.*sat(dot(n,uL)));T*=1.-ch*.96;}
-    rd=refract(rd,n,1./IOR);in_=true;p+=rd*.07;bounce++;if(max(T.r,max(T.g,T.b))<.02){done=true;break;}
+    float lip=id==uHPc&&r.z>4.?exp(-pow(r.x/3.6,2.)-pow((r.y-49.6)/3.2,2.)):0.;rd=refract(rd,n,1./mix(IOR,1.05,min(1.,lip*1.5)));in_=true;p+=rd*.07;bounce++;if(max(T.r,max(T.g,T.b))<.02){done=true;break;}
    }else{float s=max(d*.86,.015);p+=rd*s;tr+=s;}
   }else{
    if(me<.02){kd=1;break;}
