@@ -128,8 +128,18 @@ float blade(vec3 p){vec3 q=(uBlI*vec4(p,1)).xyz;float L=uBlS.x,e=uBlS.y,u=q.x/L;
 float grip(vec3 p){vec3 q=(uBlI*vec4(p,1)).xyz;float L=uBlS.x,e=uBlS.y;bool k=L>20.;q.y+=k?e*.55*1.7:0.;float hl=k?11.:5.6;vec3 a=q-vec3(-L-hl,0,0);
  float g=length(vec2(max(abs(a.x)-hl+.6,0.),length(a.yz*vec2(.72,1.))-(k?1.25:1.0)+(k?.05:.09)*sin(a.x*(k?5.:3.2))))-.12;g=a.x>-hl-2.&&length(a.yz)<.9?min(g,-.05+abs(a.x)-hl):g;
  vec3 c=q-vec3(-L+.1,0,0);float gd=k?length(vec2(max(length(c.yz)-3.3,0.),max(abs(c.x)-.22,0.)))-.08:length(max(abs(c)-vec3(.3,2.,.7),0.))-.1;return min(g,gd)*.8;}
+// swung tools: +x runs down the handle, +y is the way they travel, the face or edge is at y = 0. m: 1 wood, 2 rubber, 0 steel
+float rbox(vec3 q,vec3 b,float r){q=abs(q)-b+r;return length(max(q,0.))+min(max(q.x,max(q.y,q.z)),0.)-r;}
+float club(vec3 p,out float m){vec3 q=(uBlI*vec4(p,1)).xyz;m=0.;float d,h;
+ if(uBl==2){q.y+=3.3;float a=clamp(q.x,-12.5,68.);vec3 e=q-vec3(a,0,0);e.x*=q.x<0.?1.7:1.;d=(length(e)-mix(3.3,1.25,smoothstep(6.,47.,a)))*.7;h=max(abs(q.x-69.)-.55,length(q.yz)-1.9)-.35;m=q.x>45.?2.:1.;return min(d,h);}
+ if(uBl==3){d=max(length(q.xz)-1.38+.12*smoothstep(-.35,0.,q.y),abs(q.y+.75)-.75);d=min(d,max(length(q.xz)-.98,abs(q.y+2.8)-2.));d=min(d,rbox(q-vec3(0,-5.4,0),vec3(1.35,1.5,1.2),.3));
+  float c=-6.4-q.y,cx=q.x-.075*c*max(c,0.);float cl=max(rbox(vec3(cx,q.y+9.4,q.z),vec3(.62-.06*c,3.4,1.25),.12),.28*smoothstep(1.5,3.,c)*(1.+.12*c)-abs(q.z));d=min(d,cl*.8);
+  h=max(length(vec2((q.y+5.4)*.82,q.z))-1.12-.18*smoothstep(12.,26.,q.x),abs(q.x-15.6)-16.);m=h<d?(q.x>13.?2.:1.):0.;return min(d,h)*.9;}
+ if(uBl==4){vec2 a=abs(q.xz);d=max(max(a.x,a.y),(a.x+a.y)*.74)-2.9;d=max(d+.35*smoothstep(1.2,0.,min(-q.y,q.y+14.)),abs(q.y+7.)-7.);h=max(length(vec2((q.y+7.)*.85,q.z))-1.55-.2*smoothstep(60.,78.,q.x),abs(q.x-40.)-42.);m=h<d?1.:0.;return min(d,h)*.85;}
+ float yb=-q.y+min(0.,-(q.x/5.6)*(q.x/5.6)*1.1);float hx=mix(5.6,2.3,smoothstep(1.,9.5,-q.y)),t=min(.015+.13*max(yb,0.),1.45);d=max(max(abs(q.z)-t,abs(q.x)-hx),max(-yb,-16.-q.y))*.72;
+ float cy=q.y+12.8+1.2*sin(q.x*.075);h=max(length(vec2(cy*.72,q.z))-1.15-.35*smoothstep(58.,70.,q.x),abs(q.x-34.)-37.5);m=h<d?1.:0.;return min(d,h*.85);}
 float metal(vec3 p){float d=1e3;for(int i=0;i<uNB;i++)d=min(d,cap(p,i));
- if(uBl==1)d=min(d,min(blade(p),grip(p)));
+ if(uBl==1)d=min(d,min(blade(p),grip(p)));else if(uBl>1){float m;d=min(d,club(p,m));}
  return d;}
 // x: gel distance, y: nearest solid inside, r: rest position, id: piece
 vec2 map(vec3 p,out vec3 r,out int id){vec2 best=vec2(1e3);r=p;id=0;
@@ -209,9 +219,13 @@ vec3 world(vec3 ro,vec3 rd,bool full,out vec3 hp){hp=ro+rd*900.;vec3 sky=back(rd
   if(hit>.5)q=base(s)<.3?vec3(.04):mix(vec3(.62,.33,.10),vec3(.8),step(uSig.b,.05))*.75;}
  c+=q*F*mix(.55,1.,wet)*mix(vec3(.5),vec3(1.),sh);
  return mix(c,mix(sky,back(vec3(0,0,-1)),.5),fade);}
+vec3 lit(vec3 al,float gl,vec3 n,vec3 p,vec3 rd,vec3 key,float ao);
 vec3 shadeMetal(vec3 p,vec3 rd){vec3 e=vec3(.02,0,0);vec3 n=normalize(vec3(metal(p+e.xyy)-metal(p-e.xyy),metal(p+e.yxy)-metal(p-e.yxy),metal(p+e.yyx)-metal(p-e.yyx))+1e-7);
  float m=0.,bd=.1;for(int i=0;i<uNB;i++){float d=cap(p,i);if(d<bd){bd=d;m=uBm[i];}}
  if(uBl==1){float gp=grip(p);if(gp<bd&&gp<blade(p)){vec3 r=reflect(rd,n);return vec3(.022,.021,.020)*(3.*uKey*sat(dot(n,uL))+.8*back(n))+min(env(r),vec3(4.))*.035;}n=normalize(n+vec3(vn(p*vec3(3.,40.,3.))-.5)*.05);}
+ if(uBl>1){float k;if(club(p,k)<bd){vec3 q=(uBlI*vec4(p,1)).xyz;float bl=uBlS.x*smoothstep(5.5,1.,-q.y+abs(q.x)*.25+3.*vn(q*1.3))*smoothstep(.25,.6,vn(q*2.1+4.));
+   if(k>.5){float g=vn(q*vec3(.35,5.,5.));vec3 al=k>1.5?vec3(.035,.034,.033)*(.8+.4*vn(q*9.)):mix(vec3(.40,.22,.085),vec3(.62,.40,.19),g)*(.85+.3*vn(q*vec3(.12,1.4,1.4)));return lit(mix(al,vec3(.16,.004,.003),bl),k>1.5?.35:mix(.8,1.6,bl),n,p,rd,vec3(1),1.);}
+   if(bl>.5)return lit(vec3(.17,.004,.003),1.6,n,p,rd,vec3(1),1.);n=normalize(n+(vec3(vn(q*vec3(9.,9.,2.)),vn(q*vec3(9.,9.,2.)+7.),vn(q*6.))-.5)*.06);vec3 r=reflect(rd,n);return vec3(.52,.53,.55)*(min(env(r),vec3(3.))*.62+.10+.5*uKey*sat(dot(n,uL)))+.012;}}
  vec3 tint=m>1.5?vec3(.42,.43,.46):m>.5?vec3(.95,.58,.34):vec3(.80,.82,.85);vec3 r=reflect(rd,n);
  return tint*(min(env(r),vec3(3.5))*.85+.06)+.02;}
 const vec3 EL=vec3(-2.86,55.73,6.62),ER=vec3(2.73,55.73,6.62);

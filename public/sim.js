@@ -3,7 +3,7 @@ import {VO,VS} from './shaders.js';
 export const NX=216,NY=296,NZ=132,H=.225,SX=108,SY=148,SZ=66,LX=19,LY=26,LZ=12,LL=2.7;
 const XY=NX*NY,N3=XY*NZ,sXY=SX*SY,PI=Math.PI;
 export const clamp=(x,a,b)=>x<a?a:x>b?b:x;
-const rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
+export const rnd=(a=1,b)=>b===undefined?Math.random()*a:a+Math.random()*(b-a);
 const gauss=()=>(Math.random()+Math.random()+Math.random()-1.5)*1.155;
 export const V={add:(a,b,s=1)=>[a[0]+b[0]*s,a[1]+b[1]*s,a[2]+b[2]*s],sub:(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],dot:(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2],
  mul:(a,s)=>[a[0]*s,a[1]*s,a[2]*s],cross:(a,b)=>[a[1]*b[2]-a[2]*b[1],a[2]*b[0]-a[0]*b[2],a[0]*b[1]-a[1]*b[0]],len:a=>Math.hypot(a[0],a[1],a[2]),norm:a=>{const l=Math.hypot(a[0],a[1],a[2])||1;return[a[0]/l,a[1]/l,a[2]/l]}};
@@ -14,7 +14,7 @@ export function noise(x,y,z){const i=Math.floor(x),j=Math.floor(y),k=Math.floor(
 // distance to the nearest Voronoi cell wall: the fracture pattern used for bone
 const JT=new Float32Array(32768*3);for(let i=0;i<32768;i++){JT[i*3]=hash(i&31,i>>5&31,i>>10);JT[i*3+1]=hash((i>>5&31)+31,i>>10,i&31);JT[i*3+2]=hash(i>>10,(i&31)+17,i>>5&31)}
 function crack(x,y,z){const i=Math.floor(x),j=Math.floor(y),k=Math.floor(z);let d1=9,d2=9;for(let c=-1;c<2;c++)for(let b=-1;b<2;b++)for(let a=-1;a<2;a++){const q=((i+a&31)+((j+b&31)<<5)+((k+c&31)<<10))*3,u=i+a+JT[q]-x,v=j+b+JT[q+1]-y,w=k+c+JT[q+2]-z,d=u*u+v*v+w*w;if(d<d1){d2=d1;d1=d}else if(d<d2)d2=d}return Math.sqrt(d2)-Math.sqrt(d1)}
-const dec=a=>(a-128)*(1.2/127),enc=d=>clamp(Math.round(d*(127/1.2))+128,0,255);
+export const dec=a=>(a-128)*(1.2/127),enc=d=>clamp(Math.round(d*(127/1.2))+128,0,255);
 
 // m kg, v m/s, r and hl cm (radius, half length), cd drag, ex expansion, yaw cm travelled before tumbling, yl cm it takes to turn side-on,
 // lobes: [centre, width, amount] of each turn, fitted to a published wound profile,
@@ -35,6 +35,7 @@ export const AMMO={
 
 import {wear} from './wear.js';
 import {pose} from './pose.js';
+import {club} from './club.js';
 export {VO,VS};
 export class Sim{
  async load(buf,progress){ // undo the 3-D predictor, then build the working volumes
@@ -68,7 +69,7 @@ export class Sim{
  reset(){this.G.set(this.G0);this.A.set(this.A0);this.S.set(this.S0);this.L.fill(0);this.t=0;
   for(const k of'GASL')this.touch(k,[0,0,0],k=='S'?[SX,SY,SZ]:[NX,NY,NZ]);
   this.pieces=[{lo:[VO[0]+.8,VO[1]+1.4,VO[2]+1.6],hi:[VO[0]+VS[0]-.8,VO[1]+VS[1]-.8,VO[2]+VS[2]-1.8]}];
-  this.cav=[];this.shots=[];this.metal=[];this.blade=null;this.ball=null;this.wounds=[];this.riv=[];this.blobs=[];this.flash=0;this.flashP=[0,30,0];this.torch=null;this.grab=null;this.relabel=false;this.job=null;this.fluidLost=0;
+  this.cav=[];this.shots=[];this.metal=[];this.blade=null;this.ball=null;this.club=null;this.wounds=[];this.riv=[];this.blobs=[];this.flash=0;this.flashP=[0,30,0];this.torch=null;this.grab=null;this.relabel=false;this.job=null;this.fluidLost=0;
   this.pn=0;this.pm=this.pm||12000;this.pp=this.pp||new Float32Array(this.pm*4);this.pv=this.pv||new Float32Array(this.pm*4);this.age=this.age||new Float32Array(this.pm);
   this.vol=5000;this.leaks=[];this.flow=0;this.lost=0;this.pool=0;this.vcut=[];this.vit={P:93,hr:72,ph:0,br:0,con:1,trauma:0,anoxia:0,brain:0,heart:0,lung:0,severed:false,dead:false,cord:0,o2:1,air:0,rate:15,col:[0,0],hole:[0,0],cause:'',flinch:0,droop:0,sway:0,hb:0,hh:0,stun:0,rh:'sinus',bleed:0,hp:null};this.freshFace();this.freshPose();this.clearFloor=true;this.lattice();if(this.ug)this.u.set(this.ug);else this.settle();this.last=null}
  touch(k,lo,hi){if(k=='G')this.gver=(this.gver||0)+1;if(k=='G'&&this.lk){const d=this.nd;this.nd=d?[d[0].map((v,i)=>Math.min(v,lo[i])),d[1].map((v,i)=>Math.max(v,hi[i]))]:[[...lo],[...hi]]}
@@ -316,7 +317,7 @@ export class Sim{
     if(rnd()<.6){const r=1.5;const c=V.add(h.p,h.d,rnd(-.2,.1));this.box(V.add(c,[-2,-2,-2]),V.add(c,[2,2,2]),(i,x,y,z)=>{const l=Math.hypot(x-c[0],y-c[1],z-c[2]),e=r*(.6+.8*noise(x*1.1,y*1.1,z*1.1))-l;if(this.L[i]==h.i&&e>-.7&&this.G[i]<e+.4){this.G[i]=Math.max(this.G[i],Math.min(e,this.G[i]+.24));const o=enc(Math.min(e,this.G[i])),j=i*4;if(o>this.A[j+1])this.A[j+1]=o;if(o>this.A[j+2])this.A[j+2]=o}});this.stain(c,1.9,3,.62,.6);this.relabelSoon=this.t+.6;if(rnd()<.4)this.spawn(V.add(h.w,nw,.4),[gauss()*10,-5,gauss()*10],rnd(.1,.24),1)}}}
  // --- main step ----------------------------------------------------------------------
  step(dt){if(dt<=0)return;const cap=.0009,real=Math.min(dt,.25);let n=Math.ceil(dt/cap);if(n>16){n=16;dt=n*cap}const h=dt/n;this.bud=0;
-  for(let i=0;i<n;i++){this.t+=h;if(this.shots.length)this.stepShots();if(this.imps.length)this.stepImps();if(this.bl)this.stepBlast();if(this.blade)this.stepBlade(h);if(this.ball)this.stepBall(h);this.soft(h);if(this.pieces.length>1&&i%2==0)this.rigid(h*2>dt?h:h*2)}
+  for(let i=0;i<n;i++){this.t+=h;if(this.shots.length)this.stepShots();if(this.imps.length)this.stepImps();if(this.bl)this.stepBlast();if(this.blade)this.stepBlade(h);if(this.ball)this.stepBall(h);if(this.club)this.stepClub(h);this.soft(h);if(this.pieces.length>1&&i%2==0)this.rigid(h*2>dt?h:h*2)}
   this.drain(real);if(this.alive!==0)this.vitals(real);this.mime(real);this.carry(real);if(this.torch)this.stepTorch(dt);if(this.relabelSoon&&this.t>this.relabelSoon){this.relabelSoon=0;this.relabel=true}this.fluid(dt);if(!this.dry)this.spread();this.flash*=Math.exp(-dt/.006);if(this.flash<.002)this.flash=0;
   for(let i=this.cav.length-1;i>=0;i--)if(this.t-this.cav[i].t0>this.cav[i].T*9)this.cav.splice(i,1);
   if(!this.job&&this.relabel&&!this.shots.length&&!this.bl)this.job=this.split();if(this.job&&this.job.next().done)this.job=null;
@@ -324,11 +325,12 @@ export class Sim{
  // temporary cavity radius along each track right now -> texture for the shader
  cavities(){const o=[];for(const c of this.cav){let big=0;const n=o.length*256;for(let k=0;k<64;k++){const e=this.t-c.t0-c.tm[k];let f=0;if(e>0){const x=e/c.T,ph=Math.pow(x,.62)*PI/1.35;f=Math.abs(Math.sin(ph))*Math.exp(-x*.42)}const r=c.R[k]*f;if(r>big)big=r;const j=n+k*4;this.cavTex[j]=c.off[k*3];this.cavTex[j+1]=c.off[k*3+1];this.cavTex[j+2]=c.off[k*3+2];this.cavTex[j+3]=r}if(big>.03)o.push({i:c.i,a:c.a,d:c.d,len:c.len,big})}
   if(this.ball&&this.ball.cav&&o.length<4){const b=this.ball,c=b.cav,d=this.dirLocal(c.i,V.norm(b.v)),n=o.length*256;for(let k=0;k<64;k++){const z=k/63*2-1,j=n+k*4;this.cavTex[j]=this.cavTex[j+1]=this.cavTex[j+2]=0;this.cavTex[j+3]=b.r*Math.sqrt(Math.max(0,1-z*z))*.995}o.push({i:c.i,a:V.add(c.a,d,-b.r),d,len:2*b.r,big:b.r})}
+  if(this.club&&this.club.st&&this.club.x>.05&&!this.club.cut&&!this.club.hard&&o.length<4){const C=this.club,f=C.f,c=C.c,n=o.length*256,bat=C.k=='bat',L=bat?18:C.x+5,r=c.r,a=bat?V.add(V.add(V.add(f.p,C.hl,-9-f.u),C.dl,C.x-r),C.hl,0):V.add(f.p,C.dl,-5);for(let k=0;k<64;k++){const j=n+k*4,z=k/63;this.cavTex[j]=this.cavTex[j+1]=this.cavTex[j+2]=0;this.cavTex[j+3]=bat?r*Math.sqrt(Math.max(0,1-(Math.max(0,.18-z,z-.82)/.18)**2)):r*(z>.985?.8:1)}o.push({i:f.i,a,d:bat?C.hl:C.dl,len:L,big:r})}
   this.cavNow=o.reduce((m,c)=>Math.max(m,c.big),0);return o}
  bodies(){const o=[];for(const m of this.imps)if(m.w&&m.ok&&this.t<m.t0)o.push({p:V.add(m.w,m.dW,-(m.t0-this.t)*m.a.v*100),d:m.dW,r:m.a.r,hl:m.a.hl,m:m.a.metal});for(const s of this.shots){const e=this.t-s.t0;let p,d;if(e<0){p=V.add(V.add(this.toWorld(s.i,s.P[0].p),s.dW,e*s.a.v*100),[0,0,0]);d=s.dW}else{const k=Math.min(s.k,s.P.length-1),c=s.P[k];p=this.toWorld(s.i,V.add(c.p,c.d,-clamp((c.t-e)*c.v*100,0,.4)));d=this.dirWorld(s.i,c.d);if(s.a.yaw)d=V.norm(V.add(d,[0,1,0],1.6*Math.sin(Math.min(k*.05,2.2))))}o.push({p,d,r:s.a.r,hl:s.a.hl,m:s.a.metal})}
   if(this.ball)o.push({p:this.ball.x,d:[1,0,0],r:this.ball.r,hl:0,m:0});for(const m of this.metal)if(o.length<10)o.push({p:this.toWorld(m.i,m.p),d:this.dirWorld(m.i,m.d),r:m.r,hl:m.hl,m:m.m});return o.slice(0,10)}
- busy(){return(this.alive!==0&&(!this.vit.dead||this.vit.hr>0||this.vit.droop<.985))||this.job||this.relabel||this.shots.length||this.cav.length||this.blade||this.ball||this.bl||this.riv.length||this.wounds.length||this.torch||this.grab||this.motion>.25||this.flash||this.pieces.some((p,i)=>i&&p.still<.4)||this.live()}
+ busy(){return(this.alive!==0&&(!this.vit.dead||this.vit.hr>0||this.vit.droop<.985))||this.job||this.relabel||this.shots.length||this.cav.length||this.blade||this.ball||this.club||this.bl||this.riv.length||this.wounds.length||this.torch||this.grab||this.motion>.25||this.flash||this.pieces.some((p,i)=>i&&p.still<.4)||this.live()}
  live(){for(let i=0;i<this.pn;i++)if(this.age[i]>=0)return true;return false}
 }
-Object.assign(Sim.prototype,wear,pose);
+Object.assign(Sim.prototype,wear,pose,club);
 function s0(S,i,w){return S.toLocal(i,w)}
