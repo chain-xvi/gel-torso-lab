@@ -10,7 +10,7 @@ A ballistic gel torso you can shoot, slice, stab, hit, blast or melt in the brow
 
 - **Rendering** ([`public/shaders.js`](public/shaders.js)): one WebGL 2 fragment shader traces rays through signed-distance volumes. Light refracts at the gel surface, is absorbed and scattered by thickness, and casts a tinted shadow.
 - **Physics** ([`public/sim.js`](public/sim.js)): drag-based ballistics, a temporary cavity that opens and collapses, Voronoi bone fracture, a damped elastic lattice for the gel, rigid bodies for pieces that are cut free, and blood that spurts, runs and pools.
-- **Vitals** (also in `sim.js`): the torso breathes and has a pulse. Blood loss and damage to the heart, brain and lungs take it from Alive to Fading, Unconscious and Dead. A hit to the heart puts it out of rhythm: pressure collapses within seconds, while a heavy blow to the chest can stun the heart and let it recover. After an arrest it passes out in about 9 seconds. Death follows after 20 seconds, or after 4 minutes if you choose that in the settings. Untick Alive in the settings for a plain dummy.
+- **Vitals** (also in `sim.js`): the torso breathes and has a pulse. Blood loss and damage to the heart, brain and lungs take it from Alive to Fading, Unconscious and Dead. A hit to the heart puts it out of rhythm: pressure collapses within seconds, while a heavy blow to the chest can stun the heart and let it recover. After an arrest it passes out in about 9 seconds and is dead after 4 minutes. Blood loss depends on the size of the vessel that was hit, and can't exceed what a heart can pump (5 L a minute at rest, 8 L at its hardest). Pressure and alertness fall at the usual clinical thresholds, from about 30% lost. Without a brain the heart keeps beating for a while. "Sped up" in the settings shortens the bleeding and the wait. The blood you see is adjustable and is heavier than real on "Lots". Untick Alive in the settings for a plain dummy.
 - **App** ([`public/app.js`](public/app.js)): camera, tools, slow-motion timing, readout, sound and automatic resolution scaling.
 
 There is no build step and there are no dependencies.
@@ -39,7 +39,7 @@ Average depth in plain gel, with bones and organs left out:
 |---|---|---|---|
 | .22 LR | 152 J | 37 cm | 4.7 cm |
 | 9 mm +P hollow point | 563 J | 30 cm | 10.6 cm |
-| .45 ACP hollow point | 523 J | 32 cm | 9.3 cm |
+| .45 ACP hollow point | 523 J | 35 cm | 8.9 cm |
 | .44 Magnum hollow point | 1,442 J | 49 cm | 12.0 cm |
 | 5.56 mm | 1,730 J | 38 cm | 13.9 cm |
 | 7.62 x 39 mm | 2,045 J | 72 cm | 12.1 cm |
@@ -53,7 +53,9 @@ What these were checked against:
 
 - **9 mm, 5.56 mm, slug and 00 buckshot:** tuned to land near published 10% gelatin results.
 - **.22 LR, 7.62 x 39 mm and .308:** follow the [Letterman wound profiles](https://apps.dtic.mil/sti/pdfs/ADA181087.pdf). The .22 turns over once and carries on base first, stopping near 36.5 cm ([Hollerman 1990](https://wrrb.ca/sites/default/files/Hollermann%201990.pdf)). The Soviet 7.62 x 39 mm goes 25 to 27 cm before it tumbles, so it often leaves a torso without much damage. The 7.62 NATO goes 15 to 18 cm. Total depth and cavity width for the two rifle rounds are estimates.
-- **.45, .44 and birdshot:** compared only loosely with the few figures found.
+- **.45 ACP:** published 230 grain hollow points stop at 13.75 to 14.55 inches (35 to 37 cm) in bare 10% gelatin ([American Rifleman](https://www.americanrifleman.org/articles/2013/12/23/mastery-of-metals-federal-hst-and-guard-dog-loads/), [Speer](https://le.vistaoutdoor.com/downloads/catalogs/GoldDotPoster.pdf)).
+- **Birdshot:** published tests put most pellets around 4 inches (10 cm), with a range of 2 to 6 ([OutdoorHub](https://www.outdoorhub.com/?p=407074)).
+- **.44 Magnum:** an estimate. Published results run from 14 to 29 inches depending on the bullet and speed.
 - **.50 BMG:** an estimate that has not been checked. The one gelatin test found only says it left a 16 inch block.
 
 A real birdshot shell holds several hundred pellets, so its energy here is only a fraction of the real load.
