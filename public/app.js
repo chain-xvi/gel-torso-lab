@@ -36,7 +36,7 @@ function light(p){gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_3D,T.N
 let sorted=new Float32Array(0),sv,no=0;
 function parts(){const n=S.pn,a=new Float32Array(n*8);let i=0,e=n-1;for(let k=0;k<n;k++){const kind=S.pv[k*4+3],hide=kind<.5&&!opt.fluid;const j=(kind<2.5?i++:e--)*8;for(let q=0;q<4;q++){a[j+q]=S.pp[k*4+q];a[j+4+q]=S.pv[k*4+q]}if(hide)a[j+3]=0;const st=S.age[k]<0?0:expo;for(let q=4;q<7;q++)a[j+q]*=st;const l=Math.hypot(a[j+4],a[j+5],a[j+6])/Math.max(a[j+3],.01),m=l>5?5/l:1;for(let q=4;q<7;q++)a[j+q]=a[j+q]/Math.max(a[j+3],.01)*m}no=i;return a}
 let expo=.004;
-function draw(b){const bs=S.bodies(),p=S.pieces.length>1?P.multi:bs.length||S.blade?P.metal:P.scene,m=vp(b);
+let warm=null;function draw(b){const bs=S.bodies(),p=warm||(S.pieces.length>1?P.multi:bs.length||S.blade?P.metal:P.scene),m=vp(b);
  gl.disable(gl.BLEND);if(S.clearFloor){gl.bindFramebuffer(gl.FRAMEBUFFER,floorF);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);S.clearFloor=false}
  if(S.blobs.length){gl.bindFramebuffer(gl.FRAMEBUFFER,floorF);gl.viewport(0,0,1024,1024);gl.useProgram(P.blob);gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,vbo);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(S.blobs),gl.STREAM_DRAW);gl.vertexAttribPointer(0,4,gl.FLOAT,false,16,0);gl.vertexAttribDivisor(0,0);gl.disableVertexAttribArray(1);gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE);gl.drawArrays(gl.POINTS,0,S.blobs.length/4);gl.disable(gl.BLEND);S.blobs.length=0}
  gl.bindFramebuffer(gl.FRAMEBUFFER,F.c);gl.viewport(0,0,fw,fh);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.ALWAYS);gl.useProgram(p);gl.bindVertexArray(null);
@@ -144,4 +144,6 @@ let manual=false;
  sub(T.C,S.C,SX,SY,[0,0,0],[SX,SY,SZ],gl.RGBA,gl.UNSIGNED_BYTE);vao=gl.createVertexArray();vbo=gl.createBuffer();gl.bindVertexArray(vao);gl.enableVertexAttribArray(0);gl.bindVertexArray(null);upload();
  $('lt').textContent='Setting up the lights';while(c&&!(gl.getProgramParameter(P.scene,c.COMPLETION_STATUS_KHR)&&gl.getProgramParameter(P.multi,c.COMPLETION_STATUS_KHR)&&gl.getProgramParameter(P.metal,c.COMPLETION_STATUS_KHR))){await new Promise(r=>setTimeout(r,30))}for(const k in P)ready(P[k]);bar(1);
  window.lab={S,cam,opt,use,advance,draw:()=>draw(basis()),size,gl,set manual(v){manual=v},set scale(v){scale=v},get scale(){return scale},get avg(){return avg},get ts(){return ts},zero(){acc=0},pick,choose};
+ // draw once with every program now, so the first shot and the first cut don't stall
+ size(.08);S.spawn([0,-50,0],[0,0,0],.1,0);S.spawn([0,-50,0],[0,0,0],.1,4);S.blobs.push(0,0,.1,0);for(const k of['metal','multi','scene']){warm=P[k];draw(basis());gl.readPixels(0,0,1,1,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(4));await new Promise(r=>setTimeout(r))}warm=null;S.reset();upload();
  $('load').remove();choose('pistol');cv.addEventListener('webglcontextlost',()=>location.reload());requestAnimationFrame(t=>{lastT=t;tick(t)})})().catch(e=>{console.error(e);fail('Could not start: '+String(e.message||e).slice(0,180))});
